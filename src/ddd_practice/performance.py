@@ -164,9 +164,7 @@ class Performance:
         if now > self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
-        customer_holds = [
-            h for h in self.active_holds(now).values() if h.customer_id == customer.id
-        ]
+        customer_holds = self.holds_for(customer.id, now)
 
         if len(customer_holds) >= CUSTOMER_SEAT_LIMIT:
             raise CustomerExceedsSeatLimit
