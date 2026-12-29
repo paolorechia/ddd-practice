@@ -1,14 +1,13 @@
-from copy import replace, copy
+from copy import replace
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4, UUID
 
 from ddd_practice.customer import Customer, CustomerId
 
 type SeatId = int
-type HoldId = int
-
-_global_hold_id = 0
+type HoldId = UUID
 
 CUSTOMER_SEAT_LIMIT = 6
 HOLD_EXPIRY_TIME_IN_MINUTES = 10
@@ -141,6 +140,7 @@ class Performance:
 
     def hold(
         self,
+        id_: UUID,
         customer: Customer,
         seat_id: SeatId,
         now: datetime,
@@ -166,11 +166,8 @@ class Performance:
         # Or when Performance starts, whichever happens first
         expiry_time = min(expiry_time, self._datetime_start)
 
-        global _global_hold_id
-        _id = _global_hold_id
-        _global_hold_id += 1
         hold = Hold(
-            id=_id,
+            id=id_,
             seat_id=seat_id,
             customer_id=customer.id,
             booking_time=now,
