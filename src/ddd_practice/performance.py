@@ -1,56 +1,28 @@
-from copy import copy, replace
+from copy import copy
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
 from ddd_practice.customer import Customer, CustomerId
+from ddd_practice.errors import (
+    InvalidHoldId,
+    InvalidSeatId,
+    SeatAlreadyTaken,
+    CustomerExceedsSeatLimit,
+    HoldIsNotActive,
+    DuplicatePurchase,
+    PerformanceHasAlreadyStarted,
+    DuplicateHoldId,
+)
 
 type SeatId = int
 type HoldId = UUID
+type PurchaseId = UUID
+type RefundId = UUID
 
 CUSTOMER_SEAT_LIMIT = 6
 HOLD_EXPIRY_TIME_IN_MINUTES = 10
-
-
-class DomainError(Exception):
-    pass
-
-
-class InvalidSeatId(DomainError):
-    pass
-
-
-class SeatAlreadyTaken(DomainError):
-    pass
-
-
-class CustomerExceedsSeatLimit(DomainError):
-    pass
-
-
-class HoldIsNotActive(DomainError):
-    pass
-
-
-class InvalidHoldId(DomainError):
-    pass
-
-
-class HoldIsRefunded(DomainError):
-    pass
-
-
-class DuplicatePurchase(DomainError):
-    pass
-
-
-class PerformanceHasAlreadyStarted(DomainError):
-    pass
-
-
-class DuplicateHoldId(DomainError):
-    pass
 
 
 @dataclass
@@ -63,28 +35,22 @@ class Hold:
     id: HoldId
     seat_id: SeatId
     customer_id: CustomerId
-    booking_time: datetime
     expiry_time: datetime
-    is_paid: bool
-    is_refunded: bool
 
     def is_active(self, now: datetime) -> bool:
-        # If it's refunded, it's always inactive
-        if self.is_refunded:
-            return False
-
-        # If it's not cancelled and paid, it's always active
-        if self.is_paid:
-            return True
-
-        # If it's not yet paid, and expired, then it's inactive
-        # Otherwise, if not yet expired, then still active
         return not (now >= self.expiry_time)
 
 
 @dataclass
 class Purchase:
-    pass
+    id: UUID
+    customer_id: CustomerId
+    seat_id: SeatId
+    is_refunded: bool = False
+
+    @property
+    def is_active(self) -> bool:
+        return not self.is_refunded
 
 
 @dataclass
@@ -98,13 +64,8 @@ class Performance:
     _price_per_seat: Decimal
     _seats: dict[SeatId, Seat]
     _holds: dict[HoldId, Hold] = field(default_factory=dict)
-    _purchases: dict[SeatId, Purchase] = field(default_factory=dict)
-    _refunds: dict[SeatId, Refund] = field(default_factory=dict)
-
-    def active_holds(self, now: datetime):
-        return {
-            hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
-        }
+    _purchases: dict[PurchaseId, Purchase] = field(default_factory=dict)
+    _refunds: dict[RefundId, Refund] = field(default_factory=dict)
 
     @property
     def seats(self) -> dict[SeatId, Seat]:
@@ -141,6 +102,19 @@ class Performance:
             if h.customer_id == customer_id and h.is_active(now)
         ]
 
+    def active_holds(self, now: datetime):
+        return {
+            hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
+        }
+
+    def purchases_for(self, customer_id: CustomerId):
+        return [
+            p
+            for p in self._purchases.values()
+            if p.customer_id == customer_id
+            and p.is_active
+        ]
+
     def hold(
         self,
         id_: UUID,
@@ -157,7 +131,7 @@ class Performance:
         if seat_id in self.active_holds(now):
             raise SeatAlreadyTaken
 
-        if now > self._datetime_start:
+        if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
         customer_holds = self.holds_for(customer.id, now)
@@ -174,10 +148,7 @@ class Performance:
             id=id_,
             seat_id=seat_id,
             customer_id=customer.id,
-            booking_time=now,
             expiry_time=expiry_time,
-            is_refunded=False,
-            is_paid=False,
         )
 
         self._holds[hold.id] = hold
@@ -185,10 +156,11 @@ class Performance:
 
     def purchase(
         self,
+        purchase_id,
         hold_id,
         now: datetime,
     ) -> Hold:
-        if now > self._datetime_start:
+        if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
         hold = self._holds.get(hold_id)
@@ -199,15 +171,22 @@ class Performance:
         if not hold.is_active(now):
             raise HoldIsNotActive
 
-        if hold.is_refunded:
-            raise HoldIsRefunded
+        customer_purchases = self.purchases_for(hold.customer_id)
+        same_seat = [
+            p for p in customer_purchases
+            if p.seat_id == hold.seat_id
+        ]
 
-        if hold.is_paid:
+        if len(same_seat) >= 1:
             raise DuplicatePurchase
 
-        paid = replace(hold, is_paid=True)
-        self._holds[hold.id] = paid
-        return paid
+        purchase = Purchase(
+            purchase_id,
+            hold.customer_id,
+            hold.seat_id,
+        )
+        self._purchases[purchase_id] = purchase
+        return purchase
 
     # Todo: implement refund
     # def refund(

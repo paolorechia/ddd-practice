@@ -94,41 +94,55 @@ def test_expired_hold_doesnt_block(performance_zeus, customer_john, customer_bob
 def test_hold_doesnt_work_once_show_starts(performance_zeus, customer_john):
     with pytest.raises(PerformanceHasAlreadyStarted):
         performance_zeus.hold(
-            uuid4(), customer_john, 0, datetime.now() + timedelta(days=5)
+            uuid4(), customer_john, 0, NOW + timedelta(days=5, microseconds=1)
         )
 
 
 def test_purchase_works(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
-    p = performance_zeus.purchase(h0.id, NOW)
-    assert p.is_paid
-
+    p = performance_zeus.purchase(uuid4(), h0.id, NOW)
+    assert p.customer_id == h0.customer_id
 
 def test_duplicate_purchase_is_blocked(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
-    performance_zeus.purchase(h0.id, NOW)
+    performance_zeus.purchase(uuid4(), h0.id, NOW)
     with pytest.raises(DuplicatePurchase):
-        performance_zeus.purchase(h0.id, NOW)
+        performance_zeus.purchase(uuid4(), h0.id, NOW)
 
 
 def test_purchase_invalid_hold_id(performance_zeus):
     with pytest.raises(InvalidHoldId):
-        performance_zeus.purchase(-1, NOW)
+        performance_zeus.purchase(uuid4(), -1, NOW)
 
 
 def test_purchase_doesnt_work_expired_hold(performance_zeus, customer_john):
     h1 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     with pytest.raises(HoldIsNotActive):
         performance_zeus.purchase(
-            h1.id, NOW + timedelta(minutes=10, seconds=1)
+            uuid4(), h1.id, NOW + timedelta(minutes=10, seconds=1)
         )
+
+def test_purchase_blocks_hold(performance_zeus, customer_john):
+    h1 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    performance_zeus.purchase(uuid4(), h1.id, NOW)
+
+    with pytest.raises(SeatAlreadyTaken):
+        performance_zeus.hold(uuid4(), customer_john, 0, NOW + timedelta(minutes=10, microseconds=1))
+
+def test_hold_limits_take_into_account_purchases(performance_zeus, customer_john):
+    for i in range(CUSTOMER_SEAT_LIMIT):
+        h = performance_zeus.hold(uuid4(), customer_john, i, NOW)
+        performance_zeus.purchase(uuid4(), h.id, NOW)
+
+    with pytest.raises(CustomerExceedsSeatLimit):
+        performance_zeus.hold(uuid4(), customer_john, i, NOW + timedelta(minutes=10, microseconds=1))
 
 
 def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_john):
     # Sales should be blocked in the future
     h2 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     with pytest.raises(PerformanceHasAlreadyStarted):
-        performance_zeus.purchase(h2.id, NOW + timedelta(days=5))
+        performance_zeus.purchase(uuid4(), h2.id, NOW + timedelta(days=5))
 
 
 # todo: test HoldIsRefunded, once refund is implemented
