@@ -47,9 +47,9 @@ def test_performance():
         number_of_seats=5,
         price_per_seat=Decimal("50.0"),
     )
-    assert performance.price_per_seat == 50.0
-    assert [p for p in performance.seats] == [0, 1, 2, 3, 4]
-    assert performance.price_per_seat == 50.0
+    assert performance._price_per_seat == 50.0
+    assert [p for p in performance._seats] == [0, 1, 2, 3, 4]
+    assert performance._price_per_seat == 50.0
 
 
 def test_hold(performance_zeus, customer_john, customer_bob):
@@ -69,32 +69,20 @@ def test_hold(performance_zeus, customer_john, customer_bob):
 
     performance_zeus.hold(customer_bob, 10, now)
 
-    john_holds = [
-        h for h in performance_zeus.holds.values() if h.customer_id == customer_john.id
-    ]
-    bob_holds = [
-        h for h in performance_zeus.holds.values() if h.customer_id == customer_bob.id
-    ]
-    assert len(john_holds) == CUSTOMER_SEAT_LIMIT
-    assert len(bob_holds) == 1
+    john_holds = performance_zeus.holds_for(customer_john.id, now)
+    bob_holds = performance_zeus.holds_for(customer_bob.id, now)
+
     assert [h.seat_id for h in john_holds] == [0, 1, 2, 3, 4, 5]
     assert [h.seat_id for h in bob_holds] == [10]
-
     # Time travel for John's hold, earlier hold should expire
-    performance_zeus.hold(
-        customer_john, 0, datetime.now() + timedelta(minutes=11)
-    )
+    performance_zeus.hold(customer_john, 0, datetime.now() + timedelta(minutes=11))
 
     # Bob can also now take John's hold since it expired
-    performance_zeus.hold(
-        customer_bob, 1, datetime.now() + timedelta(minutes=11)
-    )
+    performance_zeus.hold(customer_bob, 1, datetime.now() + timedelta(minutes=11))
 
     # Creating a hold once the show has started should not be possible
     with pytest.raises(PerformanceHasAlreadyStarted):
-        performance_zeus.hold(
-            customer_john, 0, datetime.now() + timedelta(days=5)
-        )
+        performance_zeus.hold(customer_john, 0, datetime.now() + timedelta(days=5))
 
 
 def test_purchase(performance_zeus, customer_john, customer_bob):
