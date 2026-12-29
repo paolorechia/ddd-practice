@@ -1,4 +1,4 @@
-from copy import copy
+from copy import copy, replace
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -7,10 +7,10 @@ from uuid import UUID
 from ddd_practice.customer import Customer, CustomerId
 from ddd_practice.errors import (
     CustomerExceedsSeatLimit,
-    DuplicateHoldId,
-    DuplicatePurchase,
+    DuplicateHold,
     HoldIsNotActive,
     InvalidHoldId,
+    InvalidPurchaseId,
     InvalidSeatId,
     PerformanceHasAlreadyStarted,
     SeatAlreadyTaken,
@@ -36,9 +36,10 @@ class Hold:
     seat_id: SeatId
     customer_id: CustomerId
     expiry_time: datetime
+    purchase_id: UUID | None = None
 
     def is_active(self, now: datetime) -> bool:
-        return not (now >= self.expiry_time)
+        return not (now >= self.expiry_time) and self.purchase_id is None
 
 
 @dataclass
@@ -47,16 +48,18 @@ class Purchase:
     hold_id: HoldId
     customer_id: CustomerId
     seat_id: SeatId
-    is_refunded: bool = False
+    refund_id: UUID | None = None
 
     @property
     def is_active(self) -> bool:
-        return not self.is_refunded
+        return self.refund_id is None
 
 
 @dataclass
 class Refund:
-    pass
+    id: UUID
+    purchase_id: PurchaseId
+    refunded_value: Decimal
 
 
 @dataclass
@@ -96,6 +99,15 @@ class Performance:
             _price_per_seat=price_per_seat,
         )
 
+    def _calculate_refund_value(
+        self, remaining_time: timedelta, price_per_seat: Decimal
+    ) -> Decimal:
+        if remaining_time >= timedelta(hours=48):
+            return Decimal(1) * price_per_seat
+        if remaining_time >= timedelta(hours=2):
+            return Decimal("0.5") * price_per_seat
+        return Decimal(0)
+
     def active_holds(self, now: datetime):
         return {
             hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
@@ -130,7 +142,7 @@ class Performance:
         now: datetime,
     ) -> Hold:
         if id_ in self._holds:
-            raise DuplicateHoldId
+            raise DuplicateHold
 
         if seat_id not in self._seats:
             raise InvalidSeatId
@@ -181,12 +193,6 @@ class Performance:
         if not hold.is_active(now):
             raise HoldIsNotActive
 
-        customer_purchases = self.purchases_for(hold.customer_id)
-        same_seat = [p for p in customer_purchases if p.seat_id == hold.seat_id]
-
-        if len(same_seat) >= 1:
-            raise DuplicatePurchase
-
         purchase = Purchase(
             purchase_id,
             hold_id,
@@ -194,13 +200,27 @@ class Performance:
             hold.seat_id,
         )
         self._purchases[purchase_id] = purchase
+        self._holds[hold_id] = replace(self._holds[hold_id], purchase_id=purchase_id)
         return purchase
 
-    # Todo: implement refund
-    # def refund(
-    #     self,
-    #     hold_id: HoldId
-    # ) -> Hold:
-    #     now = datetime.now()
-    #     if now > self.datetime_start:
-    #         raise SalesAreClosed
+    def refund(
+        self, refund_id: RefundId, purchase_id: PurchaseId, now: datetime
+    ) -> Refund:
+        if now >= self.datetime_start:
+            raise PerformanceHasAlreadyStarted
+
+        purchase = self._purchases.get(purchase_id)
+        if not purchase:
+            raise InvalidPurchaseId
+
+        remaining_time = self._datetime_start - now
+        if remaining_time < timedelta(seconds=0):
+            raise PerformanceHasAlreadyStarted
+
+        refund_value = self._calculate_refund_value(remaining_time, self.price_per_seat)
+        refund = Refund(refund_id, purchase_id, refund_value)
+        self._refunds[refund.id] = refund
+        self._purchases[purchase_id] = replace(
+            self._purchases[purchase_id], refund_id=refund.id
+        )
+        return refund

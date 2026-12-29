@@ -6,7 +6,15 @@ class InvalidSeatId(DomainError):
     pass
 
 
+class InvalidHoldId(DomainError):
+    pass
+
+
 class SeatAlreadyTaken(DomainError):
+    pass
+
+
+class InvalidPurchaseId(DomainError):
     pass
 
 
@@ -18,17 +26,9 @@ class HoldIsNotActive(DomainError):
     pass
 
 
-class InvalidHoldId(DomainError):
-    pass
-
-
-class DuplicatePurchase(DomainError):
+class DuplicateHold(DomainError):
     pass
 
 
 class PerformanceHasAlreadyStarted(DomainError):
-    pass
-
-
-class DuplicateHoldId(DomainError):
     pass

@@ -8,9 +8,9 @@ from ddd_practice.performance import (
     CUSTOMER_SEAT_LIMIT,
     Customer,
     CustomerExceedsSeatLimit,
-    DuplicatePurchase,
     HoldIsNotActive,
     InvalidHoldId,
+    InvalidPurchaseId,
     InvalidSeatId,
     Performance,
     PerformanceHasAlreadyStarted,
@@ -107,7 +107,7 @@ def test_purchase_works(performance_zeus, customer_john):
 def test_duplicate_purchase_is_blocked(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     performance_zeus.purchase(uuid4(), h0.id, NOW)
-    with pytest.raises(DuplicatePurchase):
+    with pytest.raises(HoldIsNotActive):
         performance_zeus.purchase(uuid4(), h0.id, NOW)
 
 
@@ -152,4 +152,43 @@ def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_
         performance_zeus.purchase(uuid4(), h2.id, NOW + timedelta(days=5))
 
 
-# todo: test HoldIsRefunded, once refund is implemented
+def test_refund_works(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(uuid4(), p.id, NOW)
+    assert r.refunded_value == performance_zeus.price_per_seat
+
+
+def test_refund_50_pct(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3, seconds=1))
+    assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
+
+
+def test_refund_0_pct(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(
+        uuid4(), p.id, NOW + timedelta(days=4, hours=22, seconds=1)
+    )
+    assert r.refunded_value == 0
+
+
+def test_refund_has_already_started(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    with pytest.raises(PerformanceHasAlreadyStarted):
+        performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=5))
+
+
+def test_refund_invalid_purchase_id(performance_zeus):
+    with pytest.raises(InvalidPurchaseId):
+        performance_zeus.refund(uuid4(), -1, NOW)
+
+
+def test_refund_can_be_hold_again(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    performance_zeus.refund(uuid4(), p.id, NOW)
+    performance_zeus.hold(uuid4(), customer_john, 0, NOW)
