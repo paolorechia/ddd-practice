@@ -157,9 +157,9 @@ class Performance:
 
         customer_holds = self.holds_for(customer.id, now)
         customer_purchases = self.purchases_for(customer.id)
-        active_hold_ids = set(
-            [h.id for h in customer_holds] + [p.hold_id for p in customer_purchases]
-        )
+        active_hold_ids = [h.id for h in customer_holds] + [
+            p.hold_id for p in customer_purchases
+        ]
         if len(active_hold_ids) >= CUSTOMER_SEAT_LIMIT:
             raise CustomerExceedsSeatLimit
 
@@ -214,9 +214,6 @@ class Performance:
     def refund(
         self, refund_id: RefundId, purchase_id: PurchaseId, now: datetime
     ) -> Refund:
-        if now >= self.datetime_start:
-            raise PerformanceHasAlreadyStarted
-
         if refund_id in self._refunds:
             raise DuplicateRefund
 
@@ -228,7 +225,7 @@ class Performance:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
-        if remaining_time < timedelta(seconds=0):
+        if remaining_time <= timedelta(seconds=0):
             raise PerformanceHasAlreadyStarted
 
         refund_value = self._calculate_refund_value(remaining_time, self.price_per_seat)
