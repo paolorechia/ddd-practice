@@ -1,4 +1,4 @@
-from copy import replace, copy
+from copy import copy, replace
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -79,7 +79,7 @@ class Hold:
 
         # If it's not yet paid, and expired, then it's inactive
         # Otherwise, if not yet expired, then still active
-        return not (now > self.expiry_time)
+        return not (now >= self.expiry_time)
 
 
 @dataclass
