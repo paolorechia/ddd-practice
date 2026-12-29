@@ -27,7 +27,7 @@ CUSTOMER_SEAT_LIMIT = 6
 HOLD_EXPIRY_TIME_IN_MINUTES = 10
 
 
-@dataclass
+@dataclass(frozen=True)
 class Seat:
     id: SeatId
 
@@ -44,7 +44,7 @@ class Hold:
         return not (now >= self.expiry_time) and self.purchase_id is None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Purchase:
     id: UUID
     hold_id: HoldId
@@ -57,7 +57,7 @@ class Purchase:
         return self.refund_id is None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Refund:
     id: UUID
     purchase_id: PurchaseId
