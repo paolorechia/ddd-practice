@@ -12,6 +12,7 @@ from ddd_practice.performance import (
     HoldIsNotActive,
     SalesAreClosed,
     InvalidHoldId,
+    PerformanceHasAlreadyStarted,
     CUSTOMER_SEAT_LIMIT,
     HOLD_EXPIRY_TIME_IN_MINUTES,
 )
@@ -82,6 +83,12 @@ def test_hold(performance_zeus, customer_john, customer_bob):
     performance_zeus.create_hold(
         customer_john, 0, datetime.now() + timedelta(minutes=11)
     )
+
+    # Creating a hold once the show has started should not be possible
+    with pytest.raises(PerformanceHasAlreadyStarted):
+        performance_zeus.create_hold(
+            customer_john, 0, datetime.now() + timedelta(days=5)
+        )
 
 
 def test_purchase(performance_zeus, customer_john):

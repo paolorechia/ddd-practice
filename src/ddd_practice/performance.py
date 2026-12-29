@@ -13,35 +13,42 @@ CUSTOMER_SEAT_LIMIT = 6
 HOLD_EXPIRY_TIME_IN_MINUTES = 10
 
 
-class InvalidSeatId(KeyError):
+class DomainError(Exception):
+    pass
+
+class InvalidSeatId(DomainError):
     pass
 
 
-class SeatAlreadyTaken(KeyError):
+class SeatAlreadyTaken(DomainError):
     pass
 
 
-class CustomerExceedsSeatLimit(TypeError):
+class CustomerExceedsSeatLimit(DomainError):
     pass
 
 
-class HoldIsNotActive(TypeError):
+class HoldIsNotActive(DomainError):
     pass
 
 
-class InvalidHoldId(KeyError):
+class InvalidHoldId(DomainError):
     pass
 
 
-class HoldIsRefunded(TypeError):
+class HoldIsRefunded(DomainError):
     pass
 
 
-class SalesAreClosed(TypeError):
+class SalesAreClosed(DomainError):
     pass
 
 
-class DuplicatePurchase(TypeError):
+class DuplicatePurchase(DomainError):
+    pass
+
+
+class PerformanceHasAlreadyStarted(DomainError):
     pass
 
 
@@ -131,6 +138,9 @@ class Performance:
 
         if seat_id in self.active_holds(now):
             raise SeatAlreadyTaken
+        
+        if now > self.datetime_start:
+            raise PerformanceHasAlreadyStarted
 
         customer_holds = [
             h for h in self.active_holds(now).values() if h.customer_id == customer.id
