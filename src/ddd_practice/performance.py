@@ -2,7 +2,7 @@ from copy import replace
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4, UUID
+from uuid import UUID
 
 from ddd_practice.customer import Customer, CustomerId
 
@@ -113,7 +113,6 @@ class Performance:
     @property
     def price_per_seat(self) -> Decimal:
         return self._price_per_seat
-
 
     @classmethod
     def create(
