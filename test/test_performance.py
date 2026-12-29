@@ -187,8 +187,9 @@ def test_refund_invalid_purchase_id(performance_zeus):
         performance_zeus.refund(uuid4(), -1, NOW)
 
 
-def test_refund_can_be_hold_again(performance_zeus, customer_john):
+def test_refunded_seat_can_be_held_again(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     performance_zeus.refund(uuid4(), p.id, NOW)
     performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+
