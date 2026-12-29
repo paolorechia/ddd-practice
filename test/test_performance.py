@@ -15,7 +15,6 @@ from ddd_practice.performance import (
     InvalidSeatId,
     Performance,
     PerformanceHasAlreadyStarted,
-    SalesAreClosed,
     SeatAlreadyTaken,
 )
 
@@ -139,7 +138,7 @@ def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_
     # Sales should be blocked in the future
     now = datetime.now()
     h2 = performance_zeus.hold(uuid4(), customer_john, 0, now)
-    with pytest.raises(SalesAreClosed):
+    with pytest.raises(PerformanceHasAlreadyStarted):
         performance_zeus.purchase(h2.id, now + timedelta(days=5))
 
 

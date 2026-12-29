@@ -41,10 +41,6 @@ class HoldIsRefunded(DomainError):
     pass
 
 
-class SalesAreClosed(DomainError):
-    pass
-
-
 class DuplicatePurchase(DomainError):
     pass
 
@@ -193,7 +189,7 @@ class Performance:
         now: datetime,
     ) -> Hold:
         if now > self._datetime_start:
-            raise SalesAreClosed
+            raise PerformanceHasAlreadyStarted
 
         hold = self._holds.get(hold_id)
 
