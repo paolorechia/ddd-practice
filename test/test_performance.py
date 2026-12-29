@@ -196,7 +196,7 @@ def test_refund_50_pct_lower_bound(performance_zeus, customer_john):
 def test_refund_50_pct_upper_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3, seconds=1))
+    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=4, hours=22))
     assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
 
 
