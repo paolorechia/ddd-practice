@@ -6,14 +6,14 @@ from uuid import UUID
 
 from ddd_practice.customer import Customer, CustomerId
 from ddd_practice.errors import (
+    CustomerExceedsSeatLimit,
+    DuplicateHoldId,
+    DuplicatePurchase,
+    HoldIsNotActive,
     InvalidHoldId,
     InvalidSeatId,
-    SeatAlreadyTaken,
-    CustomerExceedsSeatLimit,
-    HoldIsNotActive,
-    DuplicatePurchase,
     PerformanceHasAlreadyStarted,
-    DuplicateHoldId,
+    SeatAlreadyTaken,
 )
 
 type SeatId = int
@@ -44,6 +44,7 @@ class Hold:
 @dataclass
 class Purchase:
     id: UUID
+    hold_id: HoldId
     customer_id: CustomerId
     seat_id: SeatId
     is_refunded: bool = False
@@ -95,6 +96,18 @@ class Performance:
             _price_per_seat=price_per_seat,
         )
 
+    def active_holds(self, now: datetime):
+        return {
+            hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
+        }
+
+    def active_purchases(self):
+        return {
+            purchase.seat_id: purchase
+            for purchase in self._purchases.values()
+            if purchase.is_active
+        }
+
     def holds_for(self, customer_id: CustomerId, now: datetime):
         return [
             h
@@ -102,17 +115,11 @@ class Performance:
             if h.customer_id == customer_id and h.is_active(now)
         ]
 
-    def active_holds(self, now: datetime):
-        return {
-            hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
-        }
-
     def purchases_for(self, customer_id: CustomerId):
         return [
             p
             for p in self._purchases.values()
-            if p.customer_id == customer_id
-            and p.is_active
+            if p.customer_id == customer_id and p.is_active
         ]
 
     def hold(
@@ -128,15 +135,18 @@ class Performance:
         if seat_id not in self._seats:
             raise InvalidSeatId
 
-        if seat_id in self.active_holds(now):
+        if seat_id in self.active_holds(now) or seat_id in self.active_purchases():
             raise SeatAlreadyTaken
 
         if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
         customer_holds = self.holds_for(customer.id, now)
-
-        if len(customer_holds) >= CUSTOMER_SEAT_LIMIT:
+        customer_purchases = self.purchases_for(customer.id)
+        active_hold_ids = set(
+            [h.id for h in customer_holds] + [p.hold_id for p in customer_purchases]
+        )
+        if len(active_hold_ids) >= CUSTOMER_SEAT_LIMIT:
             raise CustomerExceedsSeatLimit
 
         # Expires in 10 minutes
@@ -159,7 +169,7 @@ class Performance:
         purchase_id,
         hold_id,
         now: datetime,
-    ) -> Hold:
+    ) -> Purchase:
         if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
@@ -172,16 +182,14 @@ class Performance:
             raise HoldIsNotActive
 
         customer_purchases = self.purchases_for(hold.customer_id)
-        same_seat = [
-            p for p in customer_purchases
-            if p.seat_id == hold.seat_id
-        ]
+        same_seat = [p for p in customer_purchases if p.seat_id == hold.seat_id]
 
         if len(same_seat) >= 1:
             raise DuplicatePurchase
 
         purchase = Purchase(
             purchase_id,
+            hold_id,
             hold.customer_id,
             hold.seat_id,
         )

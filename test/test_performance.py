@@ -103,6 +103,7 @@ def test_purchase_works(performance_zeus, customer_john):
     p = performance_zeus.purchase(uuid4(), h0.id, NOW)
     assert p.customer_id == h0.customer_id
 
+
 def test_duplicate_purchase_is_blocked(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     performance_zeus.purchase(uuid4(), h0.id, NOW)
@@ -122,12 +123,16 @@ def test_purchase_doesnt_work_expired_hold(performance_zeus, customer_john):
             uuid4(), h1.id, NOW + timedelta(minutes=10, seconds=1)
         )
 
+
 def test_purchase_blocks_hold(performance_zeus, customer_john):
     h1 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     performance_zeus.purchase(uuid4(), h1.id, NOW)
 
     with pytest.raises(SeatAlreadyTaken):
-        performance_zeus.hold(uuid4(), customer_john, 0, NOW + timedelta(minutes=10, microseconds=1))
+        performance_zeus.hold(
+            uuid4(), customer_john, 0, NOW + timedelta(minutes=10, microseconds=1)
+        )
+
 
 def test_hold_limits_take_into_account_purchases(performance_zeus, customer_john):
     for i in range(CUSTOMER_SEAT_LIMIT):
@@ -135,7 +140,9 @@ def test_hold_limits_take_into_account_purchases(performance_zeus, customer_john
         performance_zeus.purchase(uuid4(), h.id, NOW)
 
     with pytest.raises(CustomerExceedsSeatLimit):
-        performance_zeus.hold(uuid4(), customer_john, i, NOW + timedelta(minutes=10, microseconds=1))
+        performance_zeus.hold(
+            uuid4(), customer_john, 10, NOW + timedelta(minutes=10, microseconds=1)
+        )
 
 
 def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_john):
