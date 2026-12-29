@@ -84,6 +84,11 @@ def test_hold(performance_zeus, customer_john, customer_bob):
         customer_john, 0, datetime.now() + timedelta(minutes=11)
     )
 
+    # Bob can also now take John's hold since it expired
+    performance_zeus.create_hold(
+        customer_bob, 1, datetime.now() + timedelta(minutes=11)
+    )
+
     # Creating a hold once the show has started should not be possible
     with pytest.raises(PerformanceHasAlreadyStarted):
         performance_zeus.create_hold(
@@ -91,7 +96,8 @@ def test_hold(performance_zeus, customer_john, customer_bob):
         )
 
 
-def test_purchase(performance_zeus, customer_john):
+
+def test_purchase(performance_zeus, customer_john, customer_bob):
     now = datetime.now()
 
     h0 = performance_zeus.create_hold(customer_john, 0, now)
@@ -115,5 +121,18 @@ def test_purchase(performance_zeus, customer_john):
     # Sales should be blocked in the future
     with pytest.raises(SalesAreClosed):
         performance_zeus.purchase(h2.id, now + timedelta(days=5))
+
+    # All holds should now have expired
+    now = datetime.now() + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES, seconds=1)
+
+    # Bob should be able to hold the seat that was freed
+    b0 = performance_zeus.create_hold(customer_bob, 1, now)
+
+    with pytest.raises(HoldIsNotActive):
+        performance_zeus.purchase(h1.id, now)
+
+    with pytest.raises(HoldIsNotActive):
+        performance_zeus.purchase(b0.id, now)
+
 
     # todo: test HoldIsRefunded, once refund is implemented

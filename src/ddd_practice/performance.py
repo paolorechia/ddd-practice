@@ -16,6 +16,7 @@ HOLD_EXPIRY_TIME_IN_MINUTES = 10
 class DomainError(Exception):
     pass
 
+
 class InvalidSeatId(DomainError):
     pass
 
@@ -138,7 +139,7 @@ class Performance:
 
         if seat_id in self.active_holds(now):
             raise SeatAlreadyTaken
-        
+
         if now > self.datetime_start:
             raise PerformanceHasAlreadyStarted
 
@@ -149,8 +150,6 @@ class Performance:
         if len(customer_holds) >= CUSTOMER_SEAT_LIMIT:
             raise CustomerExceedsSeatLimit
 
-        # Calculate expiration time
-        now = datetime.now()
         # Expires in 10 minutes
         expiry_time = now + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES)
         # Or when Performance starts, whichever happens first
