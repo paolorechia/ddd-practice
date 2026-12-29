@@ -5,6 +5,9 @@ from decimal import Decimal
 from typing import TypeAlias
 
 SeatId: TypeAlias = int
+HoldId: TypeAlias = int
+
+_global_hold_id = 0
 
 CUSTOMER_SEAT_LIMIT = 6
 
@@ -19,21 +22,49 @@ class CustomerExceedsSeatLimit(TypeError):
     pass
 
 
+class HoldIsNotActive(TypeError):
+    pass
+
+class InvalidHoldId(KeyError):
+    pass
+
+
+class HoldIsCancelled(TypeError):
+    pass
+
+class SalesAreClosed(TypeError):
+    pass
+
+
 @dataclass
 class Seat:
     id: SeatId
 
 @dataclass
 class Hold:
+    id: HoldId
     seat_id: SeatId
     customer_id: CustomerId
     booking_time: datetime
     expiry_time: datetime
+    is_paid: bool
+    is_cancelled: bool
 
     @property
     def is_active(self) -> bool:
+        # If it's cancelled, it's always inactive
+        if self.is_cancelled:
+            return False
+
+        # If it's not cancelled and paid, it's always active
+        if self.is_paid:
+            return True
+
+        # If it's not yet paid, and expired, then it's inactive
         if datetime.now() > self.expiry_time:
             return False
+
+        # Otherwise, if not yet expired, then still active
         return True
 
 @dataclass
@@ -109,14 +140,43 @@ class Performance:
         # Or when Performance starts, whichever happens first
         expiry_time = min(expiry_time, self.datetime_start)
 
+        global _global_hold_id
+        _id = _global_hold_id
+        _global_hold_id += 1
         hold = Hold(
+            id=_id,
             seat_id=seat_id,
             customer_id=customer.id,
             booking_time=now,
             expiry_time=expiry_time,
+            is_cancelled=False,
+            is_paid=False,
         )
 
         self.holds[seat_id] = hold
         return hold
 
 
+    def purchase(
+        self,
+        hold_id,
+    ):
+        now = datetime.now()
+        if now > self.datetime_start:
+            raise SalesAreClosed
+
+        filtered_holds = [hold for hold in self.holds.values() if hold.id == hold_id]
+        if len(filtered_holds) < 1:
+            raise InvalidHoldId
+
+        if len(filtered_holds) > 1:
+            raise IndexError("Data corruption error, something terrible happened")
+
+        hold = filtered_holds[0]
+        if not hold.is_active:
+            raise HoldIsNotActive
+
+        if hold.is_cancelled:
+            raise HoldIsCancelled
+
+        hold.is_paid = True

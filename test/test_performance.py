@@ -27,10 +27,10 @@ def performance_zeus() -> Performance:
 def customer_john():
     return Customer.create("John")
 
+
 @pytest.fixture
 def customer_bob():
     return Customer.create("Bob")
-
 
 
 def test_performance():
@@ -45,10 +45,10 @@ def test_performance():
     assert performance.price_per_seat == 50.0
 
 
-
 def test_hold(performance_zeus, customer_john, customer_bob):
     for i in range(CUSTOMER_SEAT_LIMIT):
-        performance_zeus.create_hold(customer_john, i)
+        h = performance_zeus.create_hold(customer_john, i)
+        assert h.id == i
 
     with pytest.raises(CustomerExceedsSeatLimit):
         performance_zeus.create_hold(customer_john, 10)
@@ -67,3 +67,9 @@ def test_hold(performance_zeus, customer_john, customer_bob):
     assert len(bob_holds) == 1
     assert [h.seat_id for h in john_holds] == [0, 1, 2, 3, 4, 5]
     assert [h.seat_id for h in bob_holds] == [10]
+
+    # Time travel for John's hold, it should expire
+    john_holds[0].expiry_time = datetime.now() - timedelta(minutes=11)
+
+    # John can now create another hold
+    performance_zeus.create_hold(customer_john, 0)
