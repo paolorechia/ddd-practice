@@ -1,4 +1,4 @@
-from copy import replace
+from copy import replace, copy
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -105,6 +105,10 @@ class Performance:
         return {
             hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
         }
+
+    @property
+    def seats(self) -> dict[SeatId, Seat]:
+        return copy(self._seats)
 
     @property
     def datetime_start(self) -> datetime:

@@ -48,9 +48,9 @@ def test_performance():
         number_of_seats=5,
         price_per_seat=Decimal("50.0"),
     )
-    assert performance._price_per_seat == 50.0
-    assert [p for p in performance._seats] == [0, 1, 2, 3, 4]
-    assert performance._price_per_seat == 50.0
+    assert performance.price_per_seat == 50.0
+    assert [p for p in performance.seats] == [0, 1, 2, 3, 4]
+    assert performance.price_per_seat == 50.0
 
 
 def test_hold_customer_seat_limit_holds(performance_zeus, customer_john):
