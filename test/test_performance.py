@@ -8,15 +8,19 @@ from ddd_practice.performance import (
     SeatAlreadyTaken,
     InvalidSeatId,
     CustomerExceedsSeatLimit,
+    DuplicatePurchase,
+    HoldIsNotActive,
+    SalesAreClosed,
+    InvalidHoldId,
     CUSTOMER_SEAT_LIMIT
 )
 
 
 @pytest.fixture
 def performance_zeus() -> Performance:
-    two_days = datetime.now() + timedelta(days=2)
+    five_days = datetime.now() + timedelta(days=5)
     performance = Performance.create(
-        datetime_start=two_days,
+        datetime_start=five_days,
         number_of_seats=60,
         price_per_seat=Decimal(50.0),
     )
@@ -73,3 +77,35 @@ def test_hold(performance_zeus, customer_john, customer_bob):
 
     # John can now create another hold
     performance_zeus.create_hold(customer_john, 0)
+
+def test_purchase(performance_zeus, customer_john):
+    h0 = performance_zeus.create_hold(customer_john, 0)
+    h1 = performance_zeus.create_hold(customer_john, 1)
+    h2 = performance_zeus.create_hold(customer_john, 2)
+
+    p = performance_zeus.purchase(h0.id)
+    assert p.is_paid
+
+    with pytest.raises(DuplicatePurchase):
+        performance_zeus.purchase(h0.id)
+
+    with pytest.raises(InvalidHoldId):
+        performance_zeus.purchase(-1)
+
+    h1.expiry_time = datetime.now() - timedelta(minutes=11)
+    with pytest.raises(HoldIsNotActive):
+        performance_zeus.purchase(h1.id)
+
+
+    # Time travel, pretend show has started
+    performance_zeus.datetime_start = datetime.now()
+
+    # Sales should be blocked
+    with pytest.raises(SalesAreClosed):
+        performance_zeus.purchase(h2.id)
+
+    # Give 1 second back, purchase should now work
+    performance_zeus.datetime_start = datetime.now() + timedelta(seconds=1)
+    performance_zeus.purchase(h2.id)
+
+    # todo: test HoldIsRefunded, once refund is implemented

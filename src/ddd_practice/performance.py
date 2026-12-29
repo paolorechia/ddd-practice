@@ -29,12 +29,14 @@ class InvalidHoldId(KeyError):
     pass
 
 
-class HoldIsCancelled(TypeError):
+class HoldIsRefunded(TypeError):
     pass
 
 class SalesAreClosed(TypeError):
     pass
 
+class DuplicatePurchase(TypeError):
+    pass
 
 @dataclass
 class Seat:
@@ -48,12 +50,12 @@ class Hold:
     booking_time: datetime
     expiry_time: datetime
     is_paid: bool
-    is_cancelled: bool
+    is_refunded: bool
 
     @property
     def is_active(self) -> bool:
-        # If it's cancelled, it's always inactive
-        if self.is_cancelled:
+        # If it's refunded, it's always inactive
+        if self.is_refunded:
             return False
 
         # If it's not cancelled and paid, it's always active
@@ -149,7 +151,7 @@ class Performance:
             customer_id=customer.id,
             booking_time=now,
             expiry_time=expiry_time,
-            is_cancelled=False,
+            is_refunded=False,
             is_paid=False,
         )
 
@@ -160,7 +162,7 @@ class Performance:
     def purchase(
         self,
         hold_id,
-    ):
+    ) -> Hold:
         now = datetime.now()
         if now > self.datetime_start:
             raise SalesAreClosed
@@ -176,7 +178,22 @@ class Performance:
         if not hold.is_active:
             raise HoldIsNotActive
 
-        if hold.is_cancelled:
-            raise HoldIsCancelled
+        if hold.is_refunded:
+            raise HoldIsRefunded
+
+        if hold.is_paid:
+            raise DuplicatePurchase
 
         hold.is_paid = True
+        return hold
+
+    # Todo: implement refund
+    # def refund(
+    #     self,
+    #     hold_id: HoldId
+    # ) -> Hold:
+    #     now = datetime.now()
+    #     if now > self.datetime_start:
+    #         raise SalesAreClosed
+        
+    
