@@ -1,16 +1,20 @@
+from uuid import uuid4
+
 from ddd_practice.customer import (
     Customer,
 )
 
 
 def test_customer():
-    c = Customer.create("John")
-    assert c.id == 0
+    id0 = uuid4()
+    c = Customer(id0, "John")
+    assert c.id == id0
     assert c.name == "John"
 
-    c2 = Customer.create("Robert")
+    id1 = uuid4()
+    c2 = Customer(id1, "Robert")
 
-    assert c2.id == 1
+    assert c2.id == id1
     assert c2.name == "Robert"
 
     assert c.id != c2.id

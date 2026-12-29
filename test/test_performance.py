@@ -33,12 +33,12 @@ def performance_zeus() -> Performance:
 
 @pytest.fixture
 def customer_john():
-    return Customer.create("John")
+    return Customer(uuid4(), "John")
 
 
 @pytest.fixture
 def customer_bob():
-    return Customer.create("Bob")
+    return Customer(uuid4(), "Bob")
 
 
 def test_performance():
