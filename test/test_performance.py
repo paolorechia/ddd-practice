@@ -78,11 +78,10 @@ def test_hold(performance_zeus, customer_john, customer_bob):
     assert [h.seat_id for h in john_holds] == [0, 1, 2, 3, 4, 5]
     assert [h.seat_id for h in bob_holds] == [10]
 
-    # Time travel for John's hold, it should expire
-    john_holds[0].expiry_time = datetime.now() - timedelta(minutes=11)
-
-    # John can now create another hold
-    performance_zeus.create_hold(customer_john, 0, now)
+    # Time travel for John's hold, earlier hold should expire
+    performance_zeus.create_hold(
+        customer_john, 0, datetime.now() + timedelta(minutes=11)
+    )
 
 
 def test_purchase(performance_zeus, customer_john):
