@@ -8,6 +8,8 @@ from ddd_practice.performance import (
     CUSTOMER_SEAT_LIMIT,
     Customer,
     CustomerExceedsSeatLimit,
+    DuplicatePurchase,
+    DuplicateRefund,
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
@@ -107,8 +109,19 @@ def test_purchase_works(performance_zeus, customer_john):
 def test_duplicate_purchase_is_blocked(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     performance_zeus.purchase(uuid4(), h0.id, NOW)
-    with pytest.raises(HoldIsNotActive):
+    with pytest.raises(DuplicatePurchase):
         performance_zeus.purchase(uuid4(), h0.id, NOW)
+
+
+def test_duplicate_purchase_id_is_blocked(performance_zeus, customer_john):
+    h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    h1 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
+
+    id = uuid4()
+    performance_zeus.purchase(id, h0.id, NOW)
+
+    with pytest.raises(DuplicatePurchase):
+        performance_zeus.purchase(id, h1.id, NOW)
 
 
 def test_purchase_invalid_hold_id(performance_zeus):
@@ -193,3 +206,22 @@ def test_refunded_seat_can_be_held_again(performance_zeus, customer_john):
     performance_zeus.refund(uuid4(), p.id, NOW)
     performance_zeus.hold(uuid4(), customer_john, 0, NOW)
 
+
+def test_refund_cannot_be_done_twice(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    performance_zeus.refund(uuid4(), p.id, NOW)
+    with pytest.raises(DuplicateRefund):
+        performance_zeus.refund(uuid4(), p.id, NOW)
+
+
+def test_refund_id_cannot_be_reused(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    h2 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
+    id = uuid4()
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    p2 = performance_zeus.purchase(uuid4(), h2.id, NOW)
+
+    performance_zeus.refund(id, p.id, NOW)
+    with pytest.raises(DuplicateRefund):
+        performance_zeus.refund(id, p2.id, NOW)

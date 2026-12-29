@@ -30,5 +30,13 @@ class DuplicateHold(DomainError):
     pass
 
 
+class DuplicatePurchase(DomainError):
+    pass
+
+
+class DuplicateRefund(DomainError):
+    pass
+
+
 class PerformanceHasAlreadyStarted(DomainError):
     pass

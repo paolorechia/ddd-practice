@@ -8,6 +8,8 @@ from ddd_practice.customer import Customer, CustomerId
 from ddd_practice.errors import (
     CustomerExceedsSeatLimit,
     DuplicateHold,
+    DuplicatePurchase,
+    DuplicateRefund,
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
@@ -185,10 +187,16 @@ class Performance:
         if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
+        if purchase_id in self._purchases:
+            raise DuplicatePurchase
+
         hold = self._holds.get(hold_id)
 
         if not hold:
             raise InvalidHoldId
+
+        if hold.purchase_id is not None:
+            raise DuplicatePurchase
 
         if not hold.is_active(now):
             raise HoldIsNotActive
@@ -209,9 +217,15 @@ class Performance:
         if now >= self.datetime_start:
             raise PerformanceHasAlreadyStarted
 
+        if refund_id in self._refunds:
+            raise DuplicateRefund
+
         purchase = self._purchases.get(purchase_id)
         if not purchase:
             raise InvalidPurchaseId
+
+        if purchase.refund_id:
+            raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
         if remaining_time < timedelta(seconds=0):
