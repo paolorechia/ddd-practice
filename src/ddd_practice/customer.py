@@ -1,11 +1,8 @@
 from dataclasses import dataclass
-from typing import TypeAlias
-
-SeatId: TypeAlias = int
 
 _global_customer_ids = 0
 
-CustomerId: TypeAlias = str
+type CustomerId = str
 
 
 @dataclass

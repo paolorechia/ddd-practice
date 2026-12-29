@@ -1,11 +1,11 @@
-from ddd_practice.customer import Customer, CustomerId
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import TypeAlias
 
-SeatId: TypeAlias = int
-HoldId: TypeAlias = int
+from ddd_practice.customer import Customer, CustomerId
+
+type SeatId = int
+type HoldId = int
 
 _global_hold_id = 0
 
@@ -78,11 +78,8 @@ class Hold:
             return True
 
         # If it's not yet paid, and expired, then it's inactive
-        if now > self.expiry_time:
-            return False
-
         # Otherwise, if not yet expired, then still active
-        return True
+        return not (now > self.expiry_time)
 
 
 @dataclass

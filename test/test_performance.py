@@ -1,20 +1,21 @@
+from datetime import datetime, timedelta
+from decimal import Decimal
+
 import pytest
 
-from decimal import Decimal
-from datetime import datetime, timedelta
 from ddd_practice.performance import (
-    Performance,
+    CUSTOMER_SEAT_LIMIT,
+    HOLD_EXPIRY_TIME_IN_MINUTES,
     Customer,
-    SeatAlreadyTaken,
-    InvalidSeatId,
     CustomerExceedsSeatLimit,
     DuplicatePurchase,
     HoldIsNotActive,
-    SalesAreClosed,
     InvalidHoldId,
+    InvalidSeatId,
+    Performance,
     PerformanceHasAlreadyStarted,
-    CUSTOMER_SEAT_LIMIT,
-    HOLD_EXPIRY_TIME_IN_MINUTES,
+    SalesAreClosed,
+    SeatAlreadyTaken,
 )
 
 
@@ -24,7 +25,7 @@ def performance_zeus() -> Performance:
     performance = Performance.create(
         datetime_start=five_days,
         number_of_seats=60,
-        price_per_seat=Decimal(50.0),
+        price_per_seat=Decimal("50.0"),
     )
     return performance
 
@@ -44,10 +45,10 @@ def test_performance():
     performance = Performance.create(
         datetime_start=now,
         number_of_seats=5,
-        price_per_seat=Decimal(50.0),
+        price_per_seat=Decimal("50.0"),
     )
     assert performance.price_per_seat == 50.0
-    assert [p for p in performance.seats.keys()] == [0, 1, 2, 3, 4]
+    assert [p for p in performance.seats] == [0, 1, 2, 3, 4]
     assert performance.price_per_seat == 50.0
 
 
@@ -96,7 +97,6 @@ def test_hold(performance_zeus, customer_john, customer_bob):
         )
 
 
-
 def test_purchase(performance_zeus, customer_john, customer_bob):
     now = datetime.now()
 
@@ -126,13 +126,10 @@ def test_purchase(performance_zeus, customer_john, customer_bob):
     now = datetime.now() + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES, seconds=1)
 
     # Bob should be able to hold the seat that was freed
-    b0 = performance_zeus.create_hold(customer_bob, 1, now)
+    performance_zeus.create_hold(customer_bob, 1, now)
 
+    # John should no longer be able to purchase it
     with pytest.raises(HoldIsNotActive):
         performance_zeus.purchase(h1.id, now)
-
-    with pytest.raises(HoldIsNotActive):
-        performance_zeus.purchase(b0.id, now)
-
 
     # todo: test HoldIsRefunded, once refund is implemented

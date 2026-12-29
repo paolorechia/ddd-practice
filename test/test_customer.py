@@ -11,7 +11,7 @@ def test_customer():
     c2 = Customer.create("Robert")
 
     assert c2.id == 1
-    c2.name == "Robert"
+    assert c2.name == "Robert"
 
     assert c.id != c2.id
     assert c.name != c2.name
