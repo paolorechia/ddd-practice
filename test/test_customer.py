@@ -2,6 +2,7 @@ from ddd_practice.customer import (
     Customer,
 )
 
+
 def test_customer():
     c = Customer.create("John")
     assert c.id == 0

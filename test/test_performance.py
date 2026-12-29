@@ -12,7 +12,8 @@ from ddd_practice.performance import (
     HoldIsNotActive,
     SalesAreClosed,
     InvalidHoldId,
-    CUSTOMER_SEAT_LIMIT
+    CUSTOMER_SEAT_LIMIT,
+    HOLD_EXPIRY_TIME_IN_MINUTES,
 )
 
 
@@ -50,23 +51,28 @@ def test_performance():
 
 
 def test_hold(performance_zeus, customer_john, customer_bob):
+    now = datetime.now()
     for i in range(CUSTOMER_SEAT_LIMIT):
-        h = performance_zeus.create_hold(customer_john, i)
+        h = performance_zeus.create_hold(customer_john, i, now)
         assert h.id == i
 
     with pytest.raises(CustomerExceedsSeatLimit):
-        performance_zeus.create_hold(customer_john, 10)
+        performance_zeus.create_hold(customer_john, 10, now)
 
     with pytest.raises(SeatAlreadyTaken):
-        performance_zeus.create_hold(customer_bob, 3)
+        performance_zeus.create_hold(customer_bob, 3, now)
 
     with pytest.raises(InvalidSeatId):
-        performance_zeus.create_hold(customer_bob, -1)
+        performance_zeus.create_hold(customer_bob, -1, now)
 
-    performance_zeus.create_hold(customer_bob, 10)
+    performance_zeus.create_hold(customer_bob, 10, now)
 
-    john_holds = [h for h in performance_zeus.holds.values() if h.customer_id == customer_john.id]
-    bob_holds = [h for h in performance_zeus.holds.values() if h.customer_id == customer_bob.id]
+    john_holds = [
+        h for h in performance_zeus.holds.values() if h.customer_id == customer_john.id
+    ]
+    bob_holds = [
+        h for h in performance_zeus.holds.values() if h.customer_id == customer_bob.id
+    ]
     assert len(john_holds) == CUSTOMER_SEAT_LIMIT
     assert len(bob_holds) == 1
     assert [h.seat_id for h in john_holds] == [0, 1, 2, 3, 4, 5]
@@ -76,36 +82,32 @@ def test_hold(performance_zeus, customer_john, customer_bob):
     john_holds[0].expiry_time = datetime.now() - timedelta(minutes=11)
 
     # John can now create another hold
-    performance_zeus.create_hold(customer_john, 0)
+    performance_zeus.create_hold(customer_john, 0, now)
+
 
 def test_purchase(performance_zeus, customer_john):
-    h0 = performance_zeus.create_hold(customer_john, 0)
-    h1 = performance_zeus.create_hold(customer_john, 1)
-    h2 = performance_zeus.create_hold(customer_john, 2)
+    now = datetime.now()
 
-    p = performance_zeus.purchase(h0.id)
+    h0 = performance_zeus.create_hold(customer_john, 0, now)
+    h1 = performance_zeus.create_hold(customer_john, 1, now)
+    h2 = performance_zeus.create_hold(customer_john, 2, now)
+
+    p = performance_zeus.purchase(h0.id, now)
     assert p.is_paid
 
     with pytest.raises(DuplicatePurchase):
-        performance_zeus.purchase(h0.id)
+        performance_zeus.purchase(h0.id, now)
 
     with pytest.raises(InvalidHoldId):
-        performance_zeus.purchase(-1)
+        performance_zeus.purchase(-1, now)
 
-    h1.expiry_time = datetime.now() - timedelta(minutes=11)
     with pytest.raises(HoldIsNotActive):
-        performance_zeus.purchase(h1.id)
+        performance_zeus.purchase(
+            h1.id, now + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES, seconds=1)
+        )
 
-
-    # Time travel, pretend show has started
-    performance_zeus.datetime_start = datetime.now()
-
-    # Sales should be blocked
+    # Sales should be blocked in the future
     with pytest.raises(SalesAreClosed):
-        performance_zeus.purchase(h2.id)
-
-    # Give 1 second back, purchase should now work
-    performance_zeus.datetime_start = datetime.now() + timedelta(seconds=1)
-    performance_zeus.purchase(h2.id)
+        performance_zeus.purchase(h2.id, now + timedelta(days=5))
 
     # todo: test HoldIsRefunded, once refund is implemented

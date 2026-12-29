@@ -10,6 +10,8 @@ HoldId: TypeAlias = int
 _global_hold_id = 0
 
 CUSTOMER_SEAT_LIMIT = 6
+HOLD_EXPIRY_TIME_IN_MINUTES = 10
+
 
 class InvalidSeatId(KeyError):
     pass
@@ -18,12 +20,14 @@ class InvalidSeatId(KeyError):
 class SeatAlreadyTaken(KeyError):
     pass
 
+
 class CustomerExceedsSeatLimit(TypeError):
     pass
 
 
 class HoldIsNotActive(TypeError):
     pass
+
 
 class InvalidHoldId(KeyError):
     pass
@@ -32,15 +36,19 @@ class InvalidHoldId(KeyError):
 class HoldIsRefunded(TypeError):
     pass
 
+
 class SalesAreClosed(TypeError):
     pass
+
 
 class DuplicatePurchase(TypeError):
     pass
 
+
 @dataclass
 class Seat:
     id: SeatId
+
 
 @dataclass
 class Hold:
@@ -52,8 +60,7 @@ class Hold:
     is_paid: bool
     is_refunded: bool
 
-    @property
-    def is_active(self) -> bool:
+    def is_active(self, now: datetime) -> bool:
         # If it's refunded, it's always inactive
         if self.is_refunded:
             return False
@@ -63,15 +70,17 @@ class Hold:
             return True
 
         # If it's not yet paid, and expired, then it's inactive
-        if datetime.now() > self.expiry_time:
+        if now > self.expiry_time:
             return False
 
         # Otherwise, if not yet expired, then still active
         return True
 
+
 @dataclass
 class Purchase:
     pass
+
 
 @dataclass
 class Refund:
@@ -87,13 +96,9 @@ class Performance:
     purchases: dict[SeatId, Purchase]
     refunds: dict[SeatId, Refund]
 
-    @property
-    def active_holds(self):
+    def active_holds(self, now: datetime):
         return {
-            seat_id: hold
-            for seat_id, hold in
-            self.holds.items()
-            if hold.is_active
+            seat_id: hold for seat_id, hold in self.holds.items() if hold.is_active(now)
         }
 
     @classmethod
@@ -112,24 +117,23 @@ class Performance:
             price_per_seat=price_per_seat,
             holds={},
             purchases={},
-            refunds={}
+            refunds={},
         )
-
 
     def create_hold(
         self,
         customer: Customer,
         seat_id: SeatId,
+        now: datetime,
     ) -> Hold:
         if seat_id not in self.seats:
             raise InvalidSeatId
 
-        if seat_id in self.active_holds:
+        if seat_id in self.active_holds(now):
             raise SeatAlreadyTaken
 
         customer_holds = [
-            h for h in self.active_holds.values()
-            if h.customer_id == customer.id
+            h for h in self.active_holds(now).values() if h.customer_id == customer.id
         ]
 
         if len(customer_holds) >= CUSTOMER_SEAT_LIMIT:
@@ -138,7 +142,7 @@ class Performance:
         # Calculate expiration time
         now = datetime.now()
         # Expires in 10 minutes
-        expiry_time = now + timedelta(minutes=10)
+        expiry_time = now + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES)
         # Or when Performance starts, whichever happens first
         expiry_time = min(expiry_time, self.datetime_start)
 
@@ -158,12 +162,11 @@ class Performance:
         self.holds[seat_id] = hold
         return hold
 
-
     def purchase(
         self,
         hold_id,
+        now: datetime,
     ) -> Hold:
-        now = datetime.now()
         if now > self.datetime_start:
             raise SalesAreClosed
 
@@ -175,7 +178,7 @@ class Performance:
             raise IndexError("Data corruption error, something terrible happened")
 
         hold = filtered_holds[0]
-        if not hold.is_active:
+        if not hold.is_active(now):
             raise HoldIsNotActive
 
         if hold.is_refunded:
@@ -195,5 +198,3 @@ class Performance:
     #     now = datetime.now()
     #     if now > self.datetime_start:
     #         raise SalesAreClosed
-        
-    

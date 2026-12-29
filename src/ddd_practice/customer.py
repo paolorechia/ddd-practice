@@ -13,7 +13,6 @@ class Customer:
     id: CustomerId
     name: str
 
-
     @classmethod
     def create(cls, name: str) -> "Customer":
         global _global_customer_ids
