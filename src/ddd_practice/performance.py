@@ -97,13 +97,13 @@ class Performance:
     datetime_start: datetime
     price_per_seat: Decimal
     seats: dict[SeatId, Seat]
-    holds: dict[SeatId, Hold]
+    holds: dict[HoldId, Hold]
     purchases: dict[SeatId, Purchase]
     refunds: dict[SeatId, Refund]
 
     def active_holds(self, now: datetime):
         return {
-            seat_id: hold for seat_id, hold in self.holds.items() if hold.is_active(now)
+            hold.seat_id: hold for hold in self.holds.values() if hold.is_active(now)
         }
 
     @classmethod
@@ -125,7 +125,7 @@ class Performance:
             refunds={},
         )
 
-    def create_hold(
+    def hold(
         self,
         customer: Customer,
         seat_id: SeatId,
@@ -165,7 +165,7 @@ class Performance:
             is_paid=False,
         )
 
-        self.holds[seat_id] = hold
+        self.holds[hold.id] = hold
         return hold
 
     def purchase(
@@ -176,14 +176,11 @@ class Performance:
         if now > self.datetime_start:
             raise SalesAreClosed
 
-        filtered_holds = [hold for hold in self.holds.values() if hold.id == hold_id]
-        if len(filtered_holds) < 1:
+        hold = self.holds.get(hold_id)
+
+        if not hold:
             raise InvalidHoldId
 
-        if len(filtered_holds) > 1:
-            raise IndexError("Data corruption error, something terrible happened")
-
-        hold = filtered_holds[0]
         if not hold.is_active(now):
             raise HoldIsNotActive
 

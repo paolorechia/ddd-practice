@@ -55,19 +55,19 @@ def test_performance():
 def test_hold(performance_zeus, customer_john, customer_bob):
     now = datetime.now()
     for i in range(CUSTOMER_SEAT_LIMIT):
-        h = performance_zeus.create_hold(customer_john, i, now)
+        h = performance_zeus.hold(customer_john, i, now)
         assert h.id == i
 
     with pytest.raises(CustomerExceedsSeatLimit):
-        performance_zeus.create_hold(customer_john, 10, now)
+        performance_zeus.hold(customer_john, 10, now)
 
     with pytest.raises(SeatAlreadyTaken):
-        performance_zeus.create_hold(customer_bob, 3, now)
+        performance_zeus.hold(customer_bob, 3, now)
 
     with pytest.raises(InvalidSeatId):
-        performance_zeus.create_hold(customer_bob, -1, now)
+        performance_zeus.hold(customer_bob, -1, now)
 
-    performance_zeus.create_hold(customer_bob, 10, now)
+    performance_zeus.hold(customer_bob, 10, now)
 
     john_holds = [
         h for h in performance_zeus.holds.values() if h.customer_id == customer_john.id
@@ -81,18 +81,18 @@ def test_hold(performance_zeus, customer_john, customer_bob):
     assert [h.seat_id for h in bob_holds] == [10]
 
     # Time travel for John's hold, earlier hold should expire
-    performance_zeus.create_hold(
+    performance_zeus.hold(
         customer_john, 0, datetime.now() + timedelta(minutes=11)
     )
 
     # Bob can also now take John's hold since it expired
-    performance_zeus.create_hold(
+    performance_zeus.hold(
         customer_bob, 1, datetime.now() + timedelta(minutes=11)
     )
 
     # Creating a hold once the show has started should not be possible
     with pytest.raises(PerformanceHasAlreadyStarted):
-        performance_zeus.create_hold(
+        performance_zeus.hold(
             customer_john, 0, datetime.now() + timedelta(days=5)
         )
 
@@ -100,9 +100,9 @@ def test_hold(performance_zeus, customer_john, customer_bob):
 def test_purchase(performance_zeus, customer_john, customer_bob):
     now = datetime.now()
 
-    h0 = performance_zeus.create_hold(customer_john, 0, now)
-    h1 = performance_zeus.create_hold(customer_john, 1, now)
-    h2 = performance_zeus.create_hold(customer_john, 2, now)
+    h0 = performance_zeus.hold(customer_john, 0, now)
+    h1 = performance_zeus.hold(customer_john, 1, now)
+    h2 = performance_zeus.hold(customer_john, 2, now)
 
     p = performance_zeus.purchase(h0.id, now)
     assert p.is_paid
@@ -126,7 +126,7 @@ def test_purchase(performance_zeus, customer_john, customer_bob):
     now = datetime.now() + timedelta(minutes=HOLD_EXPIRY_TIME_IN_MINUTES, seconds=1)
 
     # Bob should be able to hold the seat that was freed
-    performance_zeus.create_hold(customer_bob, 1, now)
+    performance_zeus.hold(customer_bob, 1, now)
 
     # John should no longer be able to purchase it
     with pytest.raises(HoldIsNotActive):
