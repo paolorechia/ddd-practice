@@ -1,0 +1,20 @@
+[project]
+name = "ddd-practice"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Paolo Rechia", email = "paolorechia@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[project.scripts]
+ddd-practice = "ddd_practice:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
