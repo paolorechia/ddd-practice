@@ -53,6 +53,10 @@ class PerformanceHasAlreadyStarted(DomainError):
     pass
 
 
+class DuplicateHoldId(DomainError):
+    pass
+
+
 @dataclass
 class Seat:
     id: SeatId
@@ -148,6 +152,9 @@ class Performance:
         seat_id: SeatId,
         now: datetime,
     ) -> Hold:
+        if id_ in self._holds:
+            raise DuplicateHoldId
+
         if seat_id not in self._seats:
             raise InvalidSeatId
 
