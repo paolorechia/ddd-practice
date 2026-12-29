@@ -95,9 +95,13 @@ def test_expired_hold_doesnt_block(performance_zeus, customer_john, customer_bob
 
 def test_hold_doesnt_work_once_show_starts(performance_zeus, customer_john):
     with pytest.raises(PerformanceHasAlreadyStarted):
-        performance_zeus.hold(
-            uuid4(), customer_john, 0, NOW + timedelta(days=5, microseconds=1)
-        )
+        performance_zeus.hold(uuid4(), customer_john, 0, NOW + timedelta(days=5))
+
+
+def test_hold_works_right_before_show_starts(performance_zeus, customer_john):
+    performance_zeus.hold(
+        uuid4(), customer_john, 0, NOW + timedelta(days=4, hours=23, minutes=59)
+    )
 
 
 def test_purchase_works(performance_zeus, customer_john):
@@ -129,12 +133,15 @@ def test_purchase_invalid_hold_id(performance_zeus):
         performance_zeus.purchase(uuid4(), -1, NOW)
 
 
+def test_purchase_close_to_expiry_works(performance_zeus, customer_john):
+    h1 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    performance_zeus.purchase(uuid4(), h1.id, NOW + timedelta(minutes=9, seconds=59))
+
+
 def test_purchase_doesnt_work_expired_hold(performance_zeus, customer_john):
     h1 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     with pytest.raises(HoldIsNotActive):
-        performance_zeus.purchase(
-            uuid4(), h1.id, NOW + timedelta(minutes=10, seconds=1)
-        )
+        performance_zeus.purchase(uuid4(), h1.id, NOW + timedelta(minutes=10))
 
 
 def test_purchase_blocks_hold(performance_zeus, customer_john):
@@ -165,25 +172,48 @@ def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_
         performance_zeus.purchase(uuid4(), h2.id, NOW + timedelta(days=5))
 
 
-def test_refund_works(performance_zeus, customer_john):
+def test_refund_100_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     r = performance_zeus.refund(uuid4(), p.id, NOW)
     assert r.refunded_value == performance_zeus.price_per_seat
 
 
-def test_refund_50_pct(performance_zeus, customer_john):
+def test_refund_100_pct_upper_bound(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3))
+    assert r.refunded_value == performance_zeus.price_per_seat
+
+
+def test_refund_50_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3, seconds=1))
     assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
 
 
-def test_refund_0_pct(performance_zeus, customer_john):
+def test_refund_50_pct_upper_bound(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3, seconds=1))
+    assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
+
+
+def test_refund_0_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     r = performance_zeus.refund(
         uuid4(), p.id, NOW + timedelta(days=4, hours=22, seconds=1)
+    )
+    assert r.refunded_value == 0
+
+
+def test_refund_0_pct_upper_bound(performance_zeus, customer_john):
+    h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    p = performance_zeus.purchase(uuid4(), h.id, NOW)
+    r = performance_zeus.refund(
+        uuid4(), p.id, NOW + timedelta(days=4, hours=23, minutes=59, seconds=59)
     )
     assert r.refunded_value == 0
 
