@@ -270,12 +270,9 @@ class Performance:
         if remaining_time <= timedelta(seconds=0):
             raise PerformanceHasAlreadyStarted
 
-        already_refunded_value = None
-
         refund_value = self._calculate_refund_value(
             remaining_time,
             self.price_per_seat,
-            already_refunded_value,
         )
 
         refund = Refund(refund_id, purchase_id, refund_value)
@@ -313,6 +310,7 @@ class Performance:
                     partial_refund_id=None,
                 )
             )
+            self._purchases[p.id] = replace(p, refund_id=refund_id)
 
         for pr in partial_refunds:
             refund_id = dedup_refund_ids.pop()
