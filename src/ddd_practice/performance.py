@@ -48,7 +48,7 @@ class Hold:
 
 @dataclass(frozen=True)
 class Purchase:
-    id: UUID
+    id: PurchaseId
     hold_id: HoldId
     customer_id: CustomerId
     seat_id: SeatId
@@ -61,9 +61,10 @@ class Purchase:
 
 @dataclass(frozen=True)
 class Refund:
-    id: UUID
+    id: RefundId
     purchase_id: PurchaseId
     refunded_value: Decimal
+    partial_refund_id: RefundId
 
 
 @dataclass
@@ -123,7 +124,8 @@ class Performance:
             refund_value = Decimal(0)
 
         if already_refunded:
-            refund_value - already_refunded
+            refund_value = refund_value - already_refunded
+
         return refund_value
 
     def active_holds(self, now: datetime):
@@ -281,7 +283,7 @@ class Performance:
             from_cancellation,
             already_refunded_value,
         )
-        refund = Refund(refund_id, purchase_id, refund_value)
+        refund = Refund(refund_id, purchase_id, refund_value, partial_refund_id)
         self._refunds[refund.id] = refund
         self._purchases[purchase_id] = replace(
             self._purchases[purchase_id], refund_id=refund.id
@@ -302,8 +304,8 @@ class Performance:
         if len(dedup_refund_ids) != len(active_purchases) + len(partial_refunds):
             raise InvalidRefundIdList
 
-        for i, p in enumerate(active_purchases):
-            refund_id = dedup_refund_ids[i]
+        for p in active_purchases:
+            refund_id = dedup_refund_ids.pop()
             refunds.append(
                 self.refund(
                     refund_id=refund_id,
@@ -313,8 +315,8 @@ class Performance:
                 )
             )
 
-        for j, pr in enumerate(partial_refunds, start=1):
-            refund_id = dedup_refund_ids[i + j]
+        for pr in partial_refunds:
+            refund_id = dedup_refund_ids.pop()
             refunds.append(
                 self.refund(
                     refund_id=refund_id,

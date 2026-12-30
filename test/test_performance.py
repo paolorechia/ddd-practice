@@ -372,8 +372,17 @@ def test_performance_cancel_refunds_upgrades_to_full(
     assert performance_zeus.is_cancelled
     assert len(refunds) == 2
 
-    assert refunds[0].refunded_value == performance_zeus.price_per_seat
-    assert refunds[1].refunded_value == performance_zeus.price_per_seat
+    r0 = refunds[0]
+    r1 = refunds[1]
+    if r0.partial_refund_id:
+        assert r0.refunded_value == performance_zeus.price_per_seat - r.refunded_value
+    else:
+        assert r0.refunded_value == performance_zeus.price_per_seat
+
+    if r1.partial_refund_id:
+        assert r1.refunded_value == performance_zeus.price_per_seat - r.refunded_value
+    else:
+        assert r1.refunded_value == performance_zeus.price_per_seat
 
 
 def test_performance_cancel_refunds_upgrades_to_full_2(
@@ -393,5 +402,30 @@ def test_performance_cancel_refunds_upgrades_to_full_2(
     assert performance_zeus.is_cancelled
     assert len(refunds) == 2
 
-    assert refunds[0].refunded_value == performance_zeus.price_per_seat
-    assert refunds[1].refunded_value == performance_zeus.price_per_seat
+    r0 = refunds[0]
+    r1 = refunds[1]
+    if r0.partial_refund_id:
+        assert r0.refunded_value == performance_zeus.price_per_seat - r.refunded_value
+    else:
+        assert r0.refunded_value == performance_zeus.price_per_seat
+
+    if r1.partial_refund_id:
+        assert r1.refunded_value == performance_zeus.price_per_seat - r.refunded_value
+    else:
+        assert r1.refunded_value == performance_zeus.price_per_seat
+
+
+
+def test_performance_cancel_works_with_only_partial_refunds(
+    performance_zeus, customer_john, customer_bob
+):
+    performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    h1 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
+    h2 = performance_zeus.hold(uuid4(), customer_bob, 2, NOW)
+    p1 = performance_zeus.purchase(uuid4(), h1.id, NOW)
+    p2 = performance_zeus.purchase(uuid4(), h2.id, NOW)
+
+    performance_zeus.refund(uuid4(), p1.id, NOW + timedelta(days=3, hours=20))
+    performance_zeus.refund(uuid4(), p2.id, NOW + timedelta(days=3, hours=20))
+    performance_zeus.cancel([uuid4(), uuid4()], NOW + timedelta(days=5))
+    assert performance_zeus.is_cancelled
