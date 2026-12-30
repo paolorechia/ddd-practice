@@ -19,7 +19,7 @@ def test_create_performance():
         hour=19,
         minute=30,
     )
-    performance = create_performance(
+    p = create_performance(
         clock=fixed_clock,
         performance_repository=repository,
         performance_start_time=performance_time,
@@ -27,10 +27,12 @@ def test_create_performance():
         price_per_seat=Decimal("30.0"),
     )
 
-    assert performance.number_of_seats == 150
-    assert performance.price_per_seat == Decimal("30.0")
-    assert performance.datetime_start.year == 2026
-    assert performance.datetime_start.month == 3
-    assert performance.datetime_start.day == 16
-    assert performance.datetime_start.hour == 19
-    assert performance.datetime_start.minute == 30
+    stored_performance = repository.get_performance(p.id)
+
+    assert stored_performance.number_of_seats == 150
+    assert stored_performance.price_per_seat == Decimal("30.0")
+    assert stored_performance.datetime_start.year == 2026
+    assert stored_performance.datetime_start.month == 3
+    assert stored_performance.datetime_start.day == 16
+    assert stored_performance.datetime_start.hour == 19
+    assert stored_performance.datetime_start.minute == 30

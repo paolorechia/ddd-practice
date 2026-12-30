@@ -8,3 +8,6 @@ class InMemoryPerformanceRepository(PerformanceRepository):
 
     def save_performance(self, performance):
         self._performance[performance.id] = performance
+
+    def get_performance(self, performance_id) -> Performance:
+        return self._performance[performance_id]
