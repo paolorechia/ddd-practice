@@ -12,11 +12,11 @@ class InMemoryPerformanceRepository(PerformanceRepository):
         self._performance: dict[PerformanceId, Performance] = {}
 
     def save_performance(self, performance):
-        self._performance[performance.id] = performance
+        self._performance[performance.id] = deepcopy(performance)
 
     def get_performance(self, performance_id) -> Performance:
         p = self._performance.get(performance_id)
-        if not p:
+        if p is None:
             raise PerformanceNotFound
 
         return deepcopy(p)

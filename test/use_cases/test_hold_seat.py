@@ -5,15 +5,15 @@ import pytest
 
 from ddd_practice.adapters.fixed_clock import FixedClock
 from ddd_practice.adapters.in_memory_customer_repository import (
-    CustomerNotFound,
     InMemoryCustomerRepository,
 )
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
-    PerformanceNotFound,
 )
 from ddd_practice.model.errors import InvalidSeatId, PerformanceHasAlreadyStarted
 from ddd_practice.model.performance import Customer, Performance
+from ddd_practice.ports.customer_repository import CustomerNotFound
+from ddd_practice.ports.performance_repository import PerformanceNotFound
 from ddd_practice.use_cases.create_customer import create_customer
 from ddd_practice.use_cases.create_performance import create_performance
 from ddd_practice.use_cases.hold_seat import hold_seat

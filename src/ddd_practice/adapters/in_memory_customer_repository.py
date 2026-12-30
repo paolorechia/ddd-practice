@@ -9,12 +9,12 @@ class InMemoryCustomerRepository(CustomerRepository):
         self._customer: dict[CustomerId, Customer] = {}
 
     def save_customer(self, customer):
-        self._customer[customer.id] = customer
+        self._customer[customer.id] = deepcopy(customer)
 
     def get_customer(self, customer_id) -> Customer:
         c = self._customer.get(customer_id)
 
-        if not c:
+        if c is None:
             raise CustomerNotFound
 
         return deepcopy(c)
