@@ -20,3 +20,6 @@ class InMemoryPerformanceRepository(PerformanceRepository):
             raise PerformanceNotFound
 
         return deepcopy(p)
+
+    def list_performances(self) -> list[PerformanceId]:
+        return list(self._performance.keys())

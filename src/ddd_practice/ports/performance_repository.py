@@ -15,3 +15,7 @@ class PerformanceRepository(ABC):
     @abstractmethod
     def get_performance(self, performance_id: PerformanceId) -> Performance:
         raise NotImplementedError
+
+    @abstractmethod
+    def list_performances(self) -> list[PerformanceId]:
+        raise NotImplementedError
