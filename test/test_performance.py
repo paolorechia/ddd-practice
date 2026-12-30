@@ -13,6 +13,7 @@ from ddd_practice.performance import (
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
+    InvalidRefundIdList,
     InvalidSeatId,
     Performance,
     PerformanceHasAlreadyStarted,
@@ -274,24 +275,34 @@ def test_performance_cancel(performance_zeus, customer_john, customer_bob):
     assert len(refunds) == 2
 
 
-def test_performance_cancel_blocks_hold(performance_zeus, customer_john, customer_bob):
+def test_performance_cancel_fails_with_id_list_empty(
+    performance_zeus, customer_john, customer_bob
+):
+    performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    h1 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
+    h2 = performance_zeus.hold(uuid4(), customer_bob, 2, NOW)
+    performance_zeus.purchase(uuid4(), h1.id, NOW)
+    performance_zeus.purchase(uuid4(), h2.id, NOW)
+
+    refund_ids = []
+    with pytest.raises(InvalidRefundIdList):
+        performance_zeus.cancel(refund_ids, NOW)
+
+
+def test_performance_cancel_blocks_hold(performance_zeus, customer_john):
     performance_zeus.cancel([], NOW)
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.hold(uuid4(), customer_john, 0, NOW)
 
 
-def test_performance_cancel_blocks_purchase(
-    performance_zeus, customer_john, customer_bob
-):
+def test_performance_cancel_blocks_purchase(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     performance_zeus.cancel([], NOW)
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.purchase(uuid4(), h0.id, NOW)
 
 
-def test_performance_cancel_blocks_refund(
-    performance_zeus, customer_john, customer_bob
-):
+def test_performance_cancel_blocks_refund(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p0 = performance_zeus.purchase(uuid4(), h0.id, NOW)
     performance_zeus.cancel([uuid4()], NOW)

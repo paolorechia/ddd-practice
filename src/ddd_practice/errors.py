@@ -10,6 +10,10 @@ class InvalidHoldId(DomainError):
     pass
 
 
+class InvalidRefundIdList(DomainError):
+    pass
+
+
 class SeatAlreadyTaken(DomainError):
     pass
 

@@ -13,6 +13,7 @@ from ddd_practice.errors import (
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
+    InvalidRefundIdList,
     InvalidSeatId,
     PerformanceHasAlreadyStarted,
     PerformanceIsCancelled,
@@ -265,7 +266,12 @@ class Performance:
 
     def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
         refunds = []
-        for i, p in enumerate(self.active_purchases().values()):
+        active_purchases = self.active_purchases().values()
+
+        if len(refund_ids) != len(active_purchases):
+            raise InvalidRefundIdList
+
+        for i, p in enumerate(active_purchases):
             refund_id = refund_ids[i]
             refunds.append(
                 self.refund(
