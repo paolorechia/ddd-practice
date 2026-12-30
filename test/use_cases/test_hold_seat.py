@@ -4,11 +4,16 @@ from decimal import Decimal
 import pytest
 
 from ddd_practice.adapters.fixed_clock import FixedClock
+from ddd_practice.adapters.in_memory_customer_repository import (
+    InMemoryCustomerRepository,
+)
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
-from ddd_practice.model.performance import Performance
+from ddd_practice.model.performance import Customer, Performance
+from ddd_practice.use_cases.create_customer import create_customer
 from ddd_practice.use_cases.create_performance import create_performance
+from ddd_practice.use_cases.hold_seat import hold_seat
 
 NOW = datetime(year=2026, month=1, day=10, hour=10, minute=10, tzinfo=UTC)
 
@@ -21,23 +26,46 @@ def fixed_clock() -> FixedClock:
 
 
 @pytest.fixture
-def repository() -> InMemoryPerformanceRepository:
+def performance_repository() -> InMemoryPerformanceRepository:
     return InMemoryPerformanceRepository()
 
 
 @pytest.fixture
-def performance_beta(fixed_clock) -> Performance:
+def customer_repository() -> InMemoryCustomerRepository:
+    return InMemoryCustomerRepository()
+
+
+@pytest.fixture
+def performance_beta(fixed_clock, performance_repository) -> Performance:
     performance_time = datetime(
         year=2026, month=3, day=16, hour=19, minute=30, tzinfo=UTC
     )
     return create_performance(
         clock=fixed_clock,
-        performance_repository=repository,
+        performance_repository=performance_repository,
         performance_start_time=performance_time,
         number_of_seats=150,
         price_per_seat=Decimal("30.0"),
     )
 
 
-# def test_hold_seat(fixed_clock, performance_beta):
-#     hold_seat(fixed_clock, performance_beta)
+@pytest.fixture
+def customer_alice(customer_repository) -> Customer:
+    return create_customer(customer_repository, "Alice")
+
+
+def test_hold_seat(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+    customer_alice,
+):
+    hold_seat(
+        clock=fixed_clock,
+        performance_repository=performance_repository,
+        customer_repository=customer_repository,
+        performance=performance_beta,
+        customer=customer_alice,
+        seat_id=0,
+    )
