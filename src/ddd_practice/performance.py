@@ -64,7 +64,7 @@ class Refund:
     id: RefundId
     purchase_id: PurchaseId
     refunded_value: Decimal
-    partial_refund_id: RefundId
+    partial_refund_id: RefundId | None = None
 
 
 @dataclass
@@ -253,7 +253,6 @@ class Performance:
         refund_id: RefundId,
         purchase_id: PurchaseId,
         now: datetime,
-        partial_refund_id: RefundId | None = None,
     ) -> Refund:
         if self.is_cancelled:
             raise PerformanceIsCancelled
@@ -265,7 +264,7 @@ class Performance:
         if not purchase:
             raise InvalidPurchaseId
 
-        if purchase.refund_id and not partial_refund_id:
+        if purchase.refund_id:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
@@ -273,9 +272,6 @@ class Performance:
             raise PerformanceHasAlreadyStarted
 
         already_refunded_value = None
-        if partial_refund_id:
-            partial_refund = self._refunds[partial_refund_id]
-            already_refunded_value = partial_refund.refunded_value
 
         refund_value = self._calculate_refund_value(
             remaining_time,
@@ -283,7 +279,8 @@ class Performance:
             self._is_cancelling,
             already_refunded_value,
         )
-        refund = Refund(refund_id, purchase_id, refund_value, partial_refund_id)
+
+        refund = Refund(refund_id, purchase_id, refund_value)
         self._refunds[refund.id] = refund
         self._purchases[purchase_id] = replace(
             self._purchases[purchase_id], refund_id=refund.id
@@ -308,20 +305,21 @@ class Performance:
         for p in active_purchases:
             refund_id = dedup_refund_ids.pop()
             refunds.append(
-                self.refund(
-                    refund_id=refund_id,
+                Refund(
+                    id=refund_id,
                     purchase_id=p.id,
-                    now=now,
+                    refunded_value=self.price_per_seat,
+                    partial_refund_id=None,
                 )
             )
 
         for pr in partial_refunds:
             refund_id = dedup_refund_ids.pop()
             refunds.append(
-                self.refund(
-                    refund_id=refund_id,
+                Refund(
+                    id=refund_id,
                     purchase_id=pr.purchase_id,
-                    now=now,
+                    refunded_value=max(self.price_per_seat - pr.refunded_value, 0),
                     partial_refund_id=pr.id,
                 )
             )
