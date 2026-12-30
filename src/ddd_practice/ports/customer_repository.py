@@ -9,5 +9,5 @@ class CustomerRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_customer(self, customer_id: CustomerId):
+    def get_customer(self, customer_id: CustomerId) -> Customer:
         raise NotImplementedError
