@@ -109,13 +109,22 @@ class Performance:
         )
 
     def _calculate_refund_value(
-        self, remaining_time: timedelta, price_per_seat: Decimal, in_full: bool
+        self,
+        remaining_time: timedelta,
+        price_per_seat: Decimal,
+        in_full: bool,
+        already_refunded: Decimal | None = None,
     ) -> Decimal:
         if in_full or remaining_time >= timedelta(hours=48):
-            return Decimal(1) * price_per_seat
-        if remaining_time >= timedelta(hours=2):
-            return Decimal("0.5") * price_per_seat
-        return Decimal(0)
+            refund_value = Decimal(1) * price_per_seat
+        elif remaining_time >= timedelta(hours=2):
+            refund_value = Decimal("0.5") * price_per_seat
+        else:
+            refund_value = Decimal(0)
+
+        if already_refunded:
+            refund_value - already_refunded
+        return refund_value
 
     def active_holds(self, now: datetime):
         if self.is_cancelled:
@@ -242,6 +251,7 @@ class Performance:
         purchase_id: PurchaseId,
         now: datetime,
         from_cancellation: bool = False,
+        partial_refund_id: RefundId | None = None,
     ) -> Refund:
         if self.is_cancelled:
             raise PerformanceIsCancelled
@@ -253,15 +263,23 @@ class Performance:
         if not purchase:
             raise InvalidPurchaseId
 
-        if purchase.refund_id:
+        if purchase.refund_id and not partial_refund_id:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
         if remaining_time <= timedelta(seconds=0) and not from_cancellation:
             raise PerformanceHasAlreadyStarted
 
+        already_refunded_value = None
+        if partial_refund_id:
+            partial_refund = self._refunds[partial_refund_id]
+            already_refunded_value = partial_refund.refunded_value
+
         refund_value = self._calculate_refund_value(
-            remaining_time, self.price_per_seat, from_cancellation
+            remaining_time,
+            self.price_per_seat,
+            from_cancellation,
+            already_refunded_value,
         )
         refund = Refund(refund_id, purchase_id, refund_value)
         self._refunds[refund.id] = refund
@@ -277,8 +295,11 @@ class Performance:
         refunds = []
         dedup_refund_ids = list(set(refund_ids))
         active_purchases = self.active_purchases().values()
+        partial_refunds = [
+            r for r in self._refunds.values() if r.refunded_value != self.price_per_seat
+        ]
 
-        if len(dedup_refund_ids) != len(active_purchases):
+        if len(dedup_refund_ids) != len(active_purchases) + len(partial_refunds):
             raise InvalidRefundIdList
 
         for i, p in enumerate(active_purchases):
@@ -289,6 +310,18 @@ class Performance:
                     purchase_id=p.id,
                     now=now,
                     from_cancellation=True,
+                )
+            )
+
+        for j, pr in enumerate(partial_refunds, start=1):
+            refund_id = dedup_refund_ids[i + j]
+            refunds.append(
+                self.refund(
+                    refund_id=refund_id,
+                    purchase_id=pr.purchase_id,
+                    now=now,
+                    from_cancellation=True,
+                    partial_refund_id=pr.id,
                 )
             )
 
