@@ -70,3 +70,7 @@ def test_hold_seat(
         seat_id=0,
     )
     assert hold.seat_id == 0
+
+    stored_p = performance_repository.get_performance(performance_beta.id)
+
+    assert next(iter(stored_p.active_holds(NOW).values())) == hold
