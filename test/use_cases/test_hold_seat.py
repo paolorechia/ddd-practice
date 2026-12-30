@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -124,6 +124,28 @@ def test_hold_invalid_seat_doesnt_update(
     with pytest.raises(DomainError):
         hold_seat(
             clock=fixed_clock,
+            performance_repository=performance_repository,
+            customer_repository=customer_repository,
+            performance_id=performance_beta.id,
+            customer_id=customer_alice.id,
+            seat_id=-1,
+        )
+
+    stored_p = performance_repository.get_performance(performance_beta.id)
+
+    # Nothing is stored
+    assert len(stored_p.active_holds(NOW)) == 0
+
+
+def test_hold_performance_has_already_started_doesnt_update(
+    performance_repository,
+    performance_beta,
+    customer_repository,
+    customer_alice,
+):
+    with pytest.raises(DomainError):
+        hold_seat(
+            clock=FixedClock(current=NOW + timedelta(days=365)),
             performance_repository=performance_repository,
             customer_repository=customer_repository,
             performance_id=performance_beta.id,
