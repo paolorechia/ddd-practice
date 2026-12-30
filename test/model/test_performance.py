@@ -28,6 +28,7 @@ NOW = datetime(2027, 3, 1, 12, 0)
 def performance_zeus() -> Performance:
     five_days = NOW + timedelta(days=5)
     performance = Performance.create(
+        performance_id=uuid4(),
         datetime_start=five_days,
         number_of_seats=60,
         price_per_seat=Decimal("50.0"),
@@ -47,6 +48,7 @@ def customer_bob():
 
 def test_performance():
     performance = Performance.create(
+        performance_id=uuid4(),
         datetime_start=NOW,
         number_of_seats=5,
         price_per_seat=Decimal("50.0"),

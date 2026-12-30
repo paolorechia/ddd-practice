@@ -20,6 +20,7 @@ from ddd_practice.model.errors import (
     SeatAlreadyTaken,
 )
 
+type PerformanceId = UUID
 type SeatId = int
 type HoldId = UUID
 type PurchaseId = UUID
@@ -69,6 +70,7 @@ class Refund:
 
 @dataclass
 class Performance:
+    _id: PerformanceId
     _datetime_start: datetime
     _price_per_seat: Decimal
     _seats: dict[SeatId, Seat]
@@ -76,6 +78,10 @@ class Performance:
     _purchases: dict[PurchaseId, Purchase] = field(default_factory=dict)
     _refunds: dict[RefundId, Refund] = field(default_factory=dict)
     _is_cancelled: bool = False
+
+    @property
+    def id(self):
+        return self._id
 
     @property
     def is_cancelled(self):
@@ -96,6 +102,7 @@ class Performance:
     @classmethod
     def create(
         cls,
+        performance_id: UUID,
         datetime_start: datetime,
         number_of_seats: int,
         price_per_seat: Decimal,
@@ -104,6 +111,7 @@ class Performance:
         seats = {i: Seat(i) for i in range(number_of_seats)}
 
         return Performance(
+            _id=performance_id,
             _datetime_start=datetime_start,
             _seats=seats,
             _price_per_seat=price_per_seat,
