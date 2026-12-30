@@ -1,13 +1,8 @@
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Protocol
 
 
-class ClockProvider(Protocol):
+class ClockProvider(ABC):
     @abstractmethod
     def now(self) -> datetime:
-        raise NotImplementedError
-    
-    @abstractmethod
-    def wow(self):
         raise NotImplementedError
