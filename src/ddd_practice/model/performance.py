@@ -4,8 +4,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from ddd_practice.customer import Customer, CustomerId
-from ddd_practice.errors import (
+from ddd_practice.model.customer import Customer, CustomerId
+from ddd_practice.model.errors import (
     CustomerExceedsSeatLimit,
     DuplicateHold,
     DuplicatePurchase,

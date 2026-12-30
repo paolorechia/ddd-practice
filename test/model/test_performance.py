@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from ddd_practice.performance import (
+from ddd_practice.model.performance import (
     CUSTOMER_SEAT_LIMIT,
     Customer,
     CustomerExceedsSeatLimit,

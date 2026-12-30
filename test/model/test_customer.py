@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from ddd_practice.customer import (
+from ddd_practice.model.customer import (
     Customer,
 )
 
