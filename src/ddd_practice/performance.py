@@ -76,7 +76,6 @@ class Performance:
     _purchases: dict[PurchaseId, Purchase] = field(default_factory=dict)
     _refunds: dict[RefundId, Refund] = field(default_factory=dict)
     _is_cancelled: bool = False
-    _is_cancelling: bool = False
 
     @property
     def is_cancelled(self):
@@ -114,7 +113,7 @@ class Performance:
         self,
         remaining_time: timedelta,
         price_per_seat: Decimal,
-        in_full: bool,
+        in_full: bool = False,
         already_refunded: Decimal | None = None,
     ) -> Decimal:
         if in_full or remaining_time >= timedelta(hours=48):
@@ -268,7 +267,7 @@ class Performance:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
-        if remaining_time <= timedelta(seconds=0) and not self._is_cancelling:
+        if remaining_time <= timedelta(seconds=0):
             raise PerformanceHasAlreadyStarted
 
         already_refunded_value = None
@@ -276,7 +275,6 @@ class Performance:
         refund_value = self._calculate_refund_value(
             remaining_time,
             self.price_per_seat,
-            self._is_cancelling,
             already_refunded_value,
         )
 
@@ -288,7 +286,6 @@ class Performance:
         return refund
 
     def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
-        self._is_cancelling = True
         if self.is_cancelled:
             raise PerformanceIsCancelled
 
@@ -301,6 +298,10 @@ class Performance:
 
         if len(dedup_refund_ids) != len(active_purchases) + len(partial_refunds):
             raise InvalidRefundIdList
+
+        for rid in dedup_refund_ids:
+            if rid in self._refunds:
+                raise InvalidRefundIdList
 
         for p in active_purchases:
             refund_id = dedup_refund_ids.pop()
@@ -323,6 +324,9 @@ class Performance:
                     partial_refund_id=pr.id,
                 )
             )
+
+        for r in refunds:
+            self._refunds[r.id] = r
 
         self._is_cancelled = True
         return refunds
