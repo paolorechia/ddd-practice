@@ -4,7 +4,7 @@ from datetime import datetime
 
 class ClockProvider:
     @abstractmethod
-    def now() -> datetime:
+    def now(self) -> datetime:
         raise NotImplementedError
 
     def to_py_datetime(

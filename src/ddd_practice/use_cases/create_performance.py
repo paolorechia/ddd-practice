@@ -33,4 +33,4 @@ def create_performance(
     )
 
     performance_repository.save_performance(performance)
-    return Performance
+    return performance

@@ -4,7 +4,7 @@ from ddd_practice.ports.clock import ClockProvider
 
 
 class CustomSystemClock(ClockProvider):
-    def now() -> datetime:
+    def now(self) -> datetime:
         return datetime.now()
 
     def to_py_datetime(

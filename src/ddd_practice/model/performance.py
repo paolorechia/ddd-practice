@@ -99,6 +99,10 @@ class Performance:
     def price_per_seat(self) -> Decimal:
         return self._price_per_seat
 
+    @property
+    def number_of_seats(self) -> int:
+        return len(self._seats)
+
     @classmethod
     def create(
         cls,
