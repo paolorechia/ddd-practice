@@ -76,6 +76,7 @@ class Performance:
     _purchases: dict[PurchaseId, Purchase] = field(default_factory=dict)
     _refunds: dict[RefundId, Refund] = field(default_factory=dict)
     _is_cancelled: bool = False
+    _is_cancelling: bool = False
 
     @property
     def is_cancelled(self):
@@ -252,7 +253,6 @@ class Performance:
         refund_id: RefundId,
         purchase_id: PurchaseId,
         now: datetime,
-        from_cancellation: bool = False,
         partial_refund_id: RefundId | None = None,
     ) -> Refund:
         if self.is_cancelled:
@@ -269,7 +269,7 @@ class Performance:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
-        if remaining_time <= timedelta(seconds=0) and not from_cancellation:
+        if remaining_time <= timedelta(seconds=0) and not self._is_cancelling:
             raise PerformanceHasAlreadyStarted
 
         already_refunded_value = None
@@ -280,7 +280,7 @@ class Performance:
         refund_value = self._calculate_refund_value(
             remaining_time,
             self.price_per_seat,
-            from_cancellation,
+            self._is_cancelling,
             already_refunded_value,
         )
         refund = Refund(refund_id, purchase_id, refund_value, partial_refund_id)
@@ -291,6 +291,7 @@ class Performance:
         return refund
 
     def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
+        self._is_cancelling = True
         if self.is_cancelled:
             raise PerformanceIsCancelled
 
@@ -311,7 +312,6 @@ class Performance:
                     refund_id=refund_id,
                     purchase_id=p.id,
                     now=now,
-                    from_cancellation=True,
                 )
             )
 
@@ -322,7 +322,6 @@ class Performance:
                     refund_id=refund_id,
                     purchase_id=pr.purchase_id,
                     now=now,
-                    from_cancellation=True,
                     partial_refund_id=pr.id,
                 )
             )
