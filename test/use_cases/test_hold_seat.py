@@ -12,6 +12,7 @@ from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
     PerformanceNotFound,
 )
+from ddd_practice.model.errors import DomainError
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.use_cases.create_customer import create_customer
 from ddd_practice.use_cases.create_performance import create_performance
@@ -111,3 +112,26 @@ def test_hold_seat_invalid_performance_id(
             customer_id=customer_alice.id,
             seat_id=0,
         )
+
+
+def test_hold_invalid_seat_doesnt_update(
+    fixed_clock,
+    performance_repository,
+    performance_beta,
+    customer_repository,
+    customer_alice,
+):
+    with pytest.raises(DomainError):
+        hold_seat(
+            clock=fixed_clock,
+            performance_repository=performance_repository,
+            customer_repository=customer_repository,
+            performance_id=performance_beta.id,
+            customer_id=customer_alice.id,
+            seat_id=-1,
+        )
+
+    stored_p = performance_repository.get_performance(performance_beta.id)
+
+    # Nothing is stored
+    assert len(stored_p.active_holds(NOW)) == 0
