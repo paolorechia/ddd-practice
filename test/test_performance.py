@@ -335,3 +335,21 @@ def test_performance_cancel_full_refund(performance_zeus, customer_john, custome
     assert len(refunds) == 2
     assert refunds[0].refunded_value == performance_zeus.price_per_seat
     assert refunds[1].refunded_value == performance_zeus.price_per_seat
+
+
+def test_performance_cancel_works_even_after_start(
+    performance_zeus, customer_john, customer_bob
+):
+    performance_zeus.hold(uuid4(), customer_john, 0, NOW)
+    h1 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
+    h2 = performance_zeus.hold(uuid4(), customer_bob, 2, NOW)
+    performance_zeus.purchase(uuid4(), h1.id, NOW)
+    performance_zeus.purchase(uuid4(), h2.id, NOW)
+
+    refund_ids = [uuid4(), uuid4()]
+    refunds = performance_zeus.cancel(refund_ids, NOW + timedelta(days=5))
+    assert performance_zeus.is_cancelled
+    assert len(performance_zeus.active_holds(NOW)) == 0
+    assert len(performance_zeus.active_purchases()) == 0
+
+    assert len(refunds) == 2

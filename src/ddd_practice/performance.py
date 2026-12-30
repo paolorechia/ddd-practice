@@ -241,7 +241,7 @@ class Performance:
         refund_id: RefundId,
         purchase_id: PurchaseId,
         now: datetime,
-        in_full: bool = False,
+        from_cancellation: bool = False,
     ) -> Refund:
         if self.is_cancelled:
             raise PerformanceIsCancelled
@@ -257,11 +257,11 @@ class Performance:
             raise DuplicateRefund
 
         remaining_time = self._datetime_start - now
-        if remaining_time <= timedelta(seconds=0):
+        if remaining_time <= timedelta(seconds=0) and not from_cancellation:
             raise PerformanceHasAlreadyStarted
 
         refund_value = self._calculate_refund_value(
-            remaining_time, self.price_per_seat, in_full
+            remaining_time, self.price_per_seat, from_cancellation
         )
         refund = Refund(refund_id, purchase_id, refund_value)
         self._refunds[refund.id] = refund
@@ -285,7 +285,10 @@ class Performance:
             refund_id = dedup_refund_ids[i]
             refunds.append(
                 self.refund(
-                    refund_id=refund_id, purchase_id=p.id, now=now, in_full=True
+                    refund_id=refund_id,
+                    purchase_id=p.id,
+                    now=now,
+                    from_cancellation=True,
                 )
             )
 
