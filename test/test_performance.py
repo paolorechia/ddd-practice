@@ -415,7 +415,6 @@ def test_performance_cancel_refunds_upgrades_to_full_2(
         assert r1.refunded_value == performance_zeus.price_per_seat
 
 
-
 def test_performance_cancel_works_with_only_partial_refunds(
     performance_zeus, customer_john, customer_bob
 ):
