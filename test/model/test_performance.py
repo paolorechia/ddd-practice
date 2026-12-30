@@ -6,6 +6,7 @@ import pytest
 
 from ddd_practice.model.performance import (
     CUSTOMER_SEAT_LIMIT,
+    CannotCreatePerformanceInPast,
     Customer,
     CustomerExceedsSeatLimit,
     DuplicatePurchase,
@@ -32,6 +33,7 @@ def performance_zeus() -> Performance:
         datetime_start=five_days,
         number_of_seats=60,
         price_per_seat=Decimal("50.0"),
+        now=NOW,
     )
     return performance
 
@@ -49,13 +51,25 @@ def customer_bob():
 def test_performance():
     performance = Performance.create(
         performance_id=uuid4(),
-        datetime_start=NOW,
+        datetime_start=NOW + timedelta(days=5),
         number_of_seats=5,
         price_per_seat=Decimal("50.0"),
+        now=NOW,
     )
     assert performance.price_per_seat == 50.0
     assert [p for p in performance.seats] == [0, 1, 2, 3, 4]
     assert performance.price_per_seat == 50.0
+
+
+def test_create_performance_in_past_fails():
+    with pytest.raises(CannotCreatePerformanceInPast):
+        Performance.create(
+            performance_id=uuid4(),
+            datetime_start=NOW,
+            number_of_seats=5,
+            price_per_seat=Decimal("50.0"),
+            now=NOW,
+        )
 
 
 def test_hold_customer_seat_limit_holds(performance_zeus, customer_john):

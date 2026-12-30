@@ -48,3 +48,7 @@ class PerformanceHasAlreadyStarted(DomainError):
 
 class PerformanceIsCancelled(DomainError):
     pass
+
+
+class CannotCreatePerformanceInPast(DomainError):
+    pass

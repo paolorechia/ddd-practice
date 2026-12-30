@@ -6,6 +6,7 @@ from uuid import UUID
 
 from ddd_practice.model.customer import Customer, CustomerId
 from ddd_practice.model.errors import (
+    CannotCreatePerformanceInPast,
     CustomerExceedsSeatLimit,
     DuplicateHold,
     DuplicatePurchase,
@@ -110,7 +111,11 @@ class Performance:
         datetime_start: datetime,
         number_of_seats: int,
         price_per_seat: Decimal,
+        now: datetime,
     ) -> "Performance":
+        if now >= datetime_start:
+            raise CannotCreatePerformanceInPast
+
         # Creates the N seats
         seats = {i: Seat(i) for i in range(number_of_seats)}
 
