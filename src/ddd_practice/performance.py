@@ -15,6 +15,7 @@ from ddd_practice.errors import (
     InvalidPurchaseId,
     InvalidSeatId,
     PerformanceHasAlreadyStarted,
+    PerformanceIsCancelled,
     SeatAlreadyTaken,
 )
 
@@ -72,6 +73,11 @@ class Performance:
     _holds: dict[HoldId, Hold] = field(default_factory=dict)
     _purchases: dict[PurchaseId, Purchase] = field(default_factory=dict)
     _refunds: dict[RefundId, Refund] = field(default_factory=dict)
+    _is_cancelled: bool = False
+
+    @property
+    def is_cancelled(self):
+        return self._is_cancelled
 
     @property
     def seats(self) -> dict[SeatId, Seat]:
@@ -102,20 +108,26 @@ class Performance:
         )
 
     def _calculate_refund_value(
-        self, remaining_time: timedelta, price_per_seat: Decimal
+        self, remaining_time: timedelta, price_per_seat: Decimal, in_full: bool
     ) -> Decimal:
-        if remaining_time >= timedelta(hours=48):
+        if in_full or remaining_time >= timedelta(hours=48):
             return Decimal(1) * price_per_seat
         if remaining_time >= timedelta(hours=2):
             return Decimal("0.5") * price_per_seat
         return Decimal(0)
 
     def active_holds(self, now: datetime):
+        if self.is_cancelled:
+            return {}
+
         return {
             hold.seat_id: hold for hold in self._holds.values() if hold.is_active(now)
         }
 
     def active_purchases(self):
+        if self.is_cancelled:
+            return {}
+
         return {
             purchase.seat_id: purchase
             for purchase in self._purchases.values()
@@ -143,6 +155,9 @@ class Performance:
         seat_id: SeatId,
         now: datetime,
     ) -> Hold:
+        if self.is_cancelled:
+            raise PerformanceIsCancelled
+
         if id_ in self._holds:
             raise DuplicateHold
 
@@ -184,6 +199,9 @@ class Performance:
         hold_id,
         now: datetime,
     ) -> Purchase:
+        if self.is_cancelled:
+            raise PerformanceIsCancelled
+
         if now >= self._datetime_start:
             raise PerformanceHasAlreadyStarted
 
@@ -212,8 +230,11 @@ class Performance:
         return purchase
 
     def refund(
-        self, refund_id: RefundId, purchase_id: PurchaseId, now: datetime
+        self, refund_id: RefundId, purchase_id: PurchaseId, now: datetime, in_full: bool = False
     ) -> Refund:
+        if self.is_cancelled:
+            raise PerformanceIsCancelled
+
         if refund_id in self._refunds:
             raise DuplicateRefund
 
@@ -228,10 +249,26 @@ class Performance:
         if remaining_time <= timedelta(seconds=0):
             raise PerformanceHasAlreadyStarted
 
-        refund_value = self._calculate_refund_value(remaining_time, self.price_per_seat)
+        refund_value = self._calculate_refund_value(remaining_time, self.price_per_seat, in_full)
         refund = Refund(refund_id, purchase_id, refund_value)
         self._refunds[refund.id] = refund
         self._purchases[purchase_id] = replace(
             self._purchases[purchase_id], refund_id=refund.id
         )
         return refund
+
+    def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
+        refunds = []
+        for i, p in enumerate(self.active_purchases().values()):
+            refund_id = refund_ids[i]
+            refunds.append(
+                self.refund(
+                    refund_id=refund_id,
+                    purchase_id=p.id,
+                    now=now,
+                    in_full=True
+                )
+            )
+
+        self._is_cancelled = True
+        return refunds
