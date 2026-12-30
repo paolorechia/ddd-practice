@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -103,7 +103,7 @@ def test_save_performance(repository, seats, holds, purchases, refunds):
 
 def test_update_performance(repository, seats, holds, purchases, refunds):
     id1 = uuid4()
-    now = datetime.now()
+    now = datetime.now(UTC)
     price_per_seat = Decimal("20.0")
     repository.save_performance(
         Performance(id1, now, price_per_seat, seats, holds, purchases, refunds)
@@ -120,3 +120,21 @@ def test_update_performance(repository, seats, holds, purchases, refunds):
     assert len(updated_performance.refunds) == len(saved_performance.refunds) + 2
     assert saved_performance.is_cancelled == False
     assert updated_performance.is_cancelled == True
+
+
+def test_unsaved_changes(repository, seats, holds, purchases, refunds):
+    id1 = uuid4()
+    now = datetime.now(UTC)
+    price_per_seat = Decimal("20.0")
+    repository.save_performance(
+        Performance(id1, now, price_per_seat, seats, holds, purchases, refunds)
+    )
+    saved_performance = repository.get_performance(id1)
+    p = deepcopy(saved_performance)
+    p.cancel([uuid4(), uuid4()], now)
+
+    original_performance = repository.get_performance(id1)
+
+    assert original_performance.id == id1
+    assert len(original_performance.refunds) == len(saved_performance.refunds)
+    assert original_performance.is_cancelled == False
