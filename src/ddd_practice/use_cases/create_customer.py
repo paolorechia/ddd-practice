@@ -1,7 +1,7 @@
 from uuid import uuid4
 
-from ddd_practice.adapters.in_memory_customer_repository import CustomerRepository
 from ddd_practice.model.customer import Customer
+from ddd_practice.ports.customer_repository import CustomerRepository
 
 
 def create_customer(customer_repository: CustomerRepository, name: str) -> Customer:

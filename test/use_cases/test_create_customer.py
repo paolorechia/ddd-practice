@@ -13,4 +13,4 @@ def test_create_customer():
 
     assert alice.name == "Alice"
     assert alice.id
-    assert alice.id != repository.get_customer(b.id)
+    assert alice.id != repository.get_customer(b.id).id
