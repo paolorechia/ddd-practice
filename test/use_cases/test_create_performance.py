@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from ddd_practice.adapters.fixed_clock import FixedClock
@@ -9,15 +9,13 @@ from ddd_practice.use_cases.create_performance import create_performance
 
 
 def test_create_performance():
-    clock_current_time = datetime(year=2026, month=1, day=10, hour=10, minute=10)
+    clock_current_time = datetime(
+        year=2026, month=1, day=10, hour=10, minute=10, tzinfo=UTC
+    )
     fixed_clock = FixedClock(clock_current_time)
     repository = InMemoryPerformanceRepository()
     performance_time = datetime(
-        year=2026,
-        month=3,
-        day=16,
-        hour=19,
-        minute=30,
+        year=2026, month=3, day=16, hour=19, minute=30, tzinfo=UTC
     )
     p = create_performance(
         clock=fixed_clock,
