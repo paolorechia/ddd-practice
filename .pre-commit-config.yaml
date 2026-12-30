@@ -10,6 +10,13 @@ repos:
     rev: v2.5.0
     hooks:
       - id: mypy
-        # mypy runs in an isolated environment: list the typed
-        # packages and stubs your code imports.
-        # additional_dependencies: [pydantic, types-requests]
+
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        entry: python -m pytest
+        language: system
+        types: [python]
+        pass_filenames: false
+ 
