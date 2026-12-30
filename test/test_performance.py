@@ -309,3 +309,9 @@ def test_performance_cancel_blocks_refund(performance_zeus, customer_john):
 
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.refund(uuid4(), p0.id, NOW)
+
+
+def test_cannot_cancel_twice(performance_zeus):
+    performance_zeus.cancel([], NOW)
+    with pytest.raises(PerformanceIsCancelled):
+        performance_zeus.cancel([], NOW)

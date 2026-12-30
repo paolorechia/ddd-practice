@@ -136,6 +136,9 @@ class Performance:
         }
 
     def holds_for(self, customer_id: CustomerId, now: datetime):
+        if self.is_cancelled:
+            return []
+
         return [
             h
             for h in self._holds.values()
@@ -143,6 +146,9 @@ class Performance:
         ]
 
     def purchases_for(self, customer_id: CustomerId):
+        if self.is_cancelled:
+            return []
+
         return [
             p
             for p in self._purchases.values()
@@ -265,14 +271,18 @@ class Performance:
         return refund
 
     def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
+        if self.is_cancelled:
+            raise PerformanceIsCancelled
+
         refunds = []
+        dedup_refund_ids = list(set(refund_ids))
         active_purchases = self.active_purchases().values()
 
-        if len(refund_ids) != len(active_purchases):
+        if len(dedup_refund_ids) != len(active_purchases):
             raise InvalidRefundIdList
 
         for i, p in enumerate(active_purchases):
-            refund_id = refund_ids[i]
+            refund_id = dedup_refund_ids[i]
             refunds.append(
                 self.refund(
                     refund_id=refund_id, purchase_id=p.id, now=now, in_full=True
