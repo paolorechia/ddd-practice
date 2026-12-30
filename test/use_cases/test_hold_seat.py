@@ -73,4 +73,5 @@ def test_hold_seat(
 
     stored_p = performance_repository.get_performance(performance_beta.id)
 
+    assert len(stored_p.active_holds(NOW)) == 1
     assert next(iter(stored_p.active_holds(NOW).values())) == hold
