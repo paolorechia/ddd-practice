@@ -93,6 +93,18 @@ class Performance:
         return copy(self._seats)
 
     @property
+    def holds(self) -> dict[HoldId, Hold]:
+        return copy(self._holds)
+
+    @property
+    def purchases(self) -> dict[PurchaseId, Purchase]:
+        return copy(self._purchases)
+
+    @property
+    def refunds(self) -> dict[RefundId, Refund]:
+        return copy(self._refunds)
+
+    @property
     def datetime_start(self) -> datetime:
         return self._datetime_start
 
