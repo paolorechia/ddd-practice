@@ -230,7 +230,11 @@ class Performance:
         return purchase
 
     def refund(
-        self, refund_id: RefundId, purchase_id: PurchaseId, now: datetime, in_full: bool = False
+        self,
+        refund_id: RefundId,
+        purchase_id: PurchaseId,
+        now: datetime,
+        in_full: bool = False,
     ) -> Refund:
         if self.is_cancelled:
             raise PerformanceIsCancelled
@@ -249,7 +253,9 @@ class Performance:
         if remaining_time <= timedelta(seconds=0):
             raise PerformanceHasAlreadyStarted
 
-        refund_value = self._calculate_refund_value(remaining_time, self.price_per_seat, in_full)
+        refund_value = self._calculate_refund_value(
+            remaining_time, self.price_per_seat, in_full
+        )
         refund = Refund(refund_id, purchase_id, refund_value)
         self._refunds[refund.id] = refund
         self._purchases[purchase_id] = replace(
@@ -263,10 +269,7 @@ class Performance:
             refund_id = refund_ids[i]
             refunds.append(
                 self.refund(
-                    refund_id=refund_id,
-                    purchase_id=p.id,
-                    now=now,
-                    in_full=True
+                    refund_id=refund_id, purchase_id=p.id, now=now, in_full=True
                 )
             )
 

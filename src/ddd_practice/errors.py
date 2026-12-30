@@ -41,5 +41,6 @@ class DuplicateRefund(DomainError):
 class PerformanceHasAlreadyStarted(DomainError):
     pass
 
+
 class PerformanceIsCancelled(DomainError):
     pass
