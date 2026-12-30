@@ -61,7 +61,7 @@ def test_hold_seat(
     performance_beta,
     customer_alice,
 ):
-    hold_seat(
+    hold = hold_seat(
         clock=fixed_clock,
         performance_repository=performance_repository,
         customer_repository=customer_repository,
@@ -69,3 +69,4 @@ def test_hold_seat(
         customer=customer_alice,
         seat_id=0,
     )
+    assert hold.seat_id == 0
