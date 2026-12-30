@@ -5,10 +5,12 @@ import pytest
 
 from ddd_practice.adapters.fixed_clock import FixedClock
 from ddd_practice.adapters.in_memory_customer_repository import (
+    CustomerNotFound,
     InMemoryCustomerRepository,
 )
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
+    PerformanceNotFound,
 )
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.use_cases.create_customer import create_customer
@@ -75,3 +77,37 @@ def test_hold_seat(
 
     assert len(stored_p.active_holds(NOW)) == 1
     assert next(iter(stored_p.active_holds(NOW).values())) == hold
+
+
+def test_hold_seat_invalid_customer_id(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+):
+    with pytest.raises(CustomerNotFound):
+        hold_seat(
+            clock=fixed_clock,
+            performance_repository=performance_repository,
+            customer_repository=customer_repository,
+            performance_id=performance_beta.id,
+            customer_id=-1,  # type: ignore
+            seat_id=0,
+        )
+
+
+def test_hold_seat_invalid_performance_id(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    customer_alice,
+):
+    with pytest.raises(PerformanceNotFound):
+        hold_seat(
+            clock=fixed_clock,
+            performance_repository=performance_repository,
+            customer_repository=customer_repository,
+            performance_id=-1,  # type: ignore
+            customer_id=customer_alice.id,
+            seat_id=0,
+        )

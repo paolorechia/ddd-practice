@@ -3,6 +3,10 @@ from abc import ABC, abstractmethod
 from ddd_practice.model.performance import Performance, PerformanceId
 
 
+class PerformanceNotFound(Exception):
+    pass
+
+
 class PerformanceRepository(ABC):
     @abstractmethod
     def save_performance(self, performance: Performance):

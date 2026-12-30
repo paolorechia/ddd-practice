@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 from ddd_practice.model.customer import Customer, CustomerId
-from ddd_practice.ports.customer_repository import CustomerRepository
+from ddd_practice.ports.customer_repository import CustomerNotFound, CustomerRepository
 
 
 class InMemoryCustomerRepository(CustomerRepository):
@@ -12,4 +12,9 @@ class InMemoryCustomerRepository(CustomerRepository):
         self._customer[customer.id] = customer
 
     def get_customer(self, customer_id) -> Customer:
-        return deepcopy(self._customer[customer_id])
+        c = self._customer.get(customer_id)
+
+        if not c:
+            raise CustomerNotFound
+
+        return deepcopy(c)

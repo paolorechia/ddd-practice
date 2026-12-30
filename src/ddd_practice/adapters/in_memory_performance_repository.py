@@ -1,7 +1,10 @@
 from copy import deepcopy
 
 from ddd_practice.model.performance import Performance, PerformanceId
-from ddd_practice.ports.performance_repository import PerformanceRepository
+from ddd_practice.ports.performance_repository import (
+    PerformanceNotFound,
+    PerformanceRepository,
+)
 
 
 class InMemoryPerformanceRepository(PerformanceRepository):
@@ -12,4 +15,8 @@ class InMemoryPerformanceRepository(PerformanceRepository):
         self._performance[performance.id] = performance
 
     def get_performance(self, performance_id) -> Performance:
-        return deepcopy(self._performance[performance_id])
+        p = self._performance.get(performance_id)
+        if not p:
+            raise PerformanceNotFound
+
+        return deepcopy(p)
