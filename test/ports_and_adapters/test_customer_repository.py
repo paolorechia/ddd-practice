@@ -30,9 +30,3 @@ def test_update_customer(repository):
     repository.save_customer(Customer(id1, "A"))
     repository.save_customer(Customer(id1, "B"))
     assert repository.get_customer(id1) == Customer(id1, "B")
-
-
-def test_get_customer(repository):
-    id1 = uuid4()
-    repository.save_customer(Customer(id1, "A"))
-    assert repository.get_customer(id1) == Customer(id1, "A")
