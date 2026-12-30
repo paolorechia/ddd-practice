@@ -19,6 +19,7 @@ from ddd_practice.model.performance import (
     Performance,
     PerformanceHasAlreadyStarted,
     PerformanceIsCancelled,
+    RefundId,
     SeatAlreadyTaken,
 )
 
@@ -300,7 +301,7 @@ def test_performance_cancel_fails_with_id_list_empty(
     performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    refund_ids = []
+    refund_ids: list[RefundId] = []
     with pytest.raises(InvalidRefundIdList):
         performance_zeus.cancel(refund_ids, NOW)
 
