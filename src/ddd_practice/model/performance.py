@@ -335,7 +335,9 @@ class Performance:
                 Refund(
                     id=refund_id,
                     purchase_id=pr.purchase_id,
-                    refunded_value=max(self.price_per_seat - pr.refunded_value, Decimal("0")),
+                    refunded_value=max(
+                        self.price_per_seat - pr.refunded_value, Decimal(0)
+                    ),
                     partial_refund_id=pr.id,
                 )
             )
