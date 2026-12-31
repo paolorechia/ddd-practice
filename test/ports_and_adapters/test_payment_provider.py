@@ -24,7 +24,16 @@ def test_payment_provider(payment_provider: PaymentProvider):
     )
 
 
-def test_payment_provider_duplicate_fials(payment_provider: PaymentProvider):
+def test_fake_provider_fails():
+    fake_provider = FakePaymentProvider()
+    fake_provider.should_fail = True
+    id1 = uuid4()
+    assert fake_provider.purchase(id1, Decimal("30.0")) == PaymentTransaction(
+        id1, PaymentStatus.FAILURE, Decimal("30.0")
+    )
+
+
+def test_payment_provider_duplicate_fails(payment_provider: PaymentProvider):
     id1 = uuid4()
     payment_provider.purchase(id1, Decimal("30.0"))
     with pytest.raises(PaymentError):

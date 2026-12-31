@@ -1,3 +1,4 @@
+from copy import deepcopy
 from decimal import Decimal
 
 from ddd_practice.model.performance import PurchaseId
@@ -32,4 +33,10 @@ class FakePaymentProvider(PaymentProvider):
                 purchase_id, PaymentStatus.SUCCESS, amount
             )
 
-        return self.transactions[purchase_id]
+        return deepcopy(self.transactions[purchase_id])
+
+    def get_transaction(self, purchase_id: PurchaseId) -> PaymentTransaction | None:
+        return deepcopy(self.transactions.get(purchase_id))
+
+    def get_transactions(self) -> dict[PurchaseId, PaymentTransaction]:
+        return deepcopy(self.transactions)

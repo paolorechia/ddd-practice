@@ -1,18 +1,32 @@
 from copy import deepcopy
 
-from ddd_practice.model.performance import Hold, HoldId, Performance, PerformanceId
+from ddd_practice.model.performance import (
+    Hold,
+    HoldId,
+    Performance,
+    PerformanceId,
+    Purchase,
+    PurchaseId,
+)
 from ddd_practice.ports.performance_repository import (
     HoldNotFound,
     PerformanceNotFound,
     PerformanceRepository,
+    WriteError,
 )
 
 
 class InMemoryPerformanceRepository(PerformanceRepository):
+    # Use for driving tests
+    fail_on_save = False
+
     def __init__(self):
         self._performance: dict[PerformanceId, Performance] = {}
 
     def save_performance(self, performance: Performance):
+        if self.fail_on_save:
+            raise WriteError
+
         self._performance[performance.id] = deepcopy(performance)
 
     def get_performance(self, performance_id: PerformanceId) -> Performance:
@@ -32,3 +46,9 @@ class InMemoryPerformanceRepository(PerformanceRepository):
             raise HoldNotFound
 
         return deepcopy(h)
+
+    def get_purchase(
+        self, performance_id: PerformanceId, purchase_id: PurchaseId
+    ) -> Purchase | None:
+        p = self.get_performance(performance_id)
+        return p.purchases.get(purchase_id)

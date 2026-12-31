@@ -11,7 +11,6 @@ from ddd_practice.adapters.in_memory_customer_repository import (
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
-from ddd_practice.model.errors import DuplicatePurchase
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.ports.payment_provider import PaymentStatus, PaymentTransaction
 from ddd_practice.ports.performance_repository import HoldNotFound, PerformanceNotFound
@@ -80,14 +79,14 @@ def test_purchase_hold(
         customer_id=customer_alice.id,
         seat_id=0,
     )
-    purchase = purchase_hold(
+    purchase, _ = purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         hold_id=hold.id,
     )
-
+    assert purchase is not None
     # Assert purchase generates successful payment transaction
     assert payment_provider.transactions[purchase.id] == PaymentTransaction(
         purchase_id=purchase.id,
@@ -104,7 +103,7 @@ def test_purchase_hold(
     assert sp == purchase
 
 
-def test_purchase_hold_fails_correctly(
+def test_purchase_hold_handles_payment_provider_failure_gracefully(
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -122,29 +121,52 @@ def test_purchase_hold_fails_correctly(
     )
 
     payment_provider.should_fail = True
-    purchase = purchase_hold(
+    _, transaction1 = purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         hold_id=hold.id,
     )
+    saved_purchases = performance_repository.get_performance(
+        performance_id=performance_beta.id
+    ).purchases
+
+    assert len(saved_purchases) == 0
+    assert len(payment_provider.get_transactions()) == 1
 
     # Assert purchase generates failed payment transaction
-    assert payment_provider.transactions[purchase.id] == PaymentTransaction(
-        purchase_id=purchase.id,
+    assert transaction1 == PaymentTransaction(
+        purchase_id=transaction1.purchase_id,
         status=PaymentStatus.FAILURE,
         amount=performance_beta.price_per_seat,
     )
-    assert purchase.hold_id == hold.id
-
-    # Assert purchase is not stored
+    # Assert purchase is stored (but can be reprocessed)
     p = performance_repository.get_performance(performance_id=performance_beta.id)
     saved_purchases = p.purchases
-    assert len(saved_purchases) == 0
+
+    # Second payment attempt should now work and end state is consistent
+    payment_provider.should_fail = False
+    _, transaction2 = purchase_hold(
+        clock=fixed_clock,
+        payment_provider=payment_provider,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        hold_id=hold.id,
+    )
+    assert transaction2 == PaymentTransaction(
+        purchase_id=transaction2.purchase_id,
+        status=PaymentStatus.SUCCESS,
+        amount=performance_beta.price_per_seat,
+    )
+    saved_purchases = performance_repository.get_performance(
+        performance_id=performance_beta.id
+    ).purchases
+    assert len(saved_purchases) == 1
+    assert len(payment_provider.get_transactions()) == 2
 
 
-def test_duplicate_purchase_does_not_work(
+def test_duplicate_purchase_is_idempotent(
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -161,7 +183,7 @@ def test_duplicate_purchase_does_not_work(
         seat_id=0,
     )
 
-    purchase_hold(
+    purchase1, transaction1 = purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
@@ -169,14 +191,21 @@ def test_duplicate_purchase_does_not_work(
         hold_id=hold.id,
     )
 
-    with pytest.raises(DuplicatePurchase):
-        purchase_hold(
-            clock=fixed_clock,
-            payment_provider=payment_provider,
-            performance_repository=performance_repository,
-            performance_id=performance_beta.id,
-            hold_id=hold.id,
-        )
+    purchase2, transaction2 = purchase_hold(
+        clock=fixed_clock,
+        payment_provider=payment_provider,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        hold_id=hold.id,
+    )
+    # Purchase is idempotent
+    assert purchase1 == purchase2
+    assert transaction1 == transaction2
+
+    # Only one purchase is stored
+    p = performance_repository.get_performance(performance_id=performance_beta.id)
+    saved_purchases = p.purchases
+    assert len(saved_purchases) == 1
 
 
 def test_invalid_performance_id(
@@ -220,3 +249,58 @@ def test_invalid_hold_id(
             performance_id=performance_beta.id,
             hold_id=-1,  # type: ignore
         )
+
+
+# def test_purchase_hold_retries_correctly(
+#     fixed_clock,
+#     performance_repository,
+#     customer_repository,
+#     performance_beta,
+#     customer_alice,
+#     payment_provider,
+# ):
+#     hold = hold_seat(
+#         clock=fixed_clock,
+#         performance_repository=performance_repository,
+#         customer_repository=customer_repository,
+#         performance_id=performance_beta.id,
+#         customer_id=customer_alice.id,
+#         seat_id=0,
+#     )
+#     performance_repository.fail_on_save = True
+#     first_p, first_transaction = purchase_hold(
+#         clock=fixed_clock,
+#         payment_provider=payment_provider,
+#         performance_repository=performance_repository,
+#         performance_id=performance_beta.id,
+#         hold_id=hold.id,
+#     )
+#     assert first_p is None
+#     first_transaction.purchase_id
+#     p = performance_repository.get_performance(performance_id=performance_beta.id)
+#     saved_purchases = p.purchases
+#     assert len(saved_purchases) == 0
+
+#     # Purchase should now work
+#     performance_repository.fail_on_save = False
+#     second_p, _ = purchase_hold(
+#         clock=fixed_clock,
+#         payment_provider=payment_provider,
+#         performance_repository=performance_repository,
+#         performance_id=performance_beta.id,
+#         hold_id=hold.id,
+#     )
+#     # Assert purchase generates successful payment transaction
+#     assert payment_provider.transactions[second_p.id] == PaymentTransaction(
+#         purchase_id=second_p.id,
+#         status=PaymentStatus.SUCCESS,
+#         amount=performance_beta.price_per_seat,
+#     )
+#     assert second_p.hold_id == hold.id
+
+#     # Assert purchase is stored
+#     p = performance_repository.get_performance(performance_id=performance_beta.id)
+#     saved_purchases = p.purchases
+#     assert len(saved_purchases) == 1
+#     sp = next(iter(saved_purchases.values()))
+#     assert sp == second_p

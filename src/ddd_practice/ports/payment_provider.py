@@ -26,3 +26,6 @@ class PaymentTransaction:
 class PaymentProvider(ABC):
     def purchase(self, purchase_id: PurchaseId, amount: Decimal) -> PaymentTransaction:
         raise NotImplementedError
+
+    def get_transaction(self, purchase_id: PurchaseId) -> PaymentTransaction | None:
+        raise NotImplementedError
