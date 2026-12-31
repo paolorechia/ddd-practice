@@ -11,6 +11,7 @@ from ddd_practice.adapters.in_memory_customer_repository import (
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
+from ddd_practice.model.errors import DuplicatePurchase
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.ports.payment_provider import PaymentStatus, PaymentTransaction
 from ddd_practice.ports.performance_repository import (
@@ -170,7 +171,7 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
     assert len(payment_provider.get_transactions()) == 1
 
 
-def test_duplicate_purchase_is_idempotent(
+def test_duplicate_purchase_fails(
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -187,7 +188,7 @@ def test_duplicate_purchase_is_idempotent(
         seat_id=0,
     )
 
-    purchase1, transaction1 = purchase_hold(
+    purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
@@ -195,16 +196,14 @@ def test_duplicate_purchase_is_idempotent(
         hold_id=hold.id,
     )
 
-    purchase2, transaction2 = purchase_hold(
-        clock=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        hold_id=hold.id,
-    )
-    # Purchase is idempotent
-    assert purchase1 == purchase2
-    assert transaction1 == transaction2
+    with pytest.raises(DuplicatePurchase):
+        purchase_hold(
+            clock=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            hold_id=hold.id,
+        )
 
     # Only one purchase is stored
     p = performance_repository.get_performance(performance_id=performance_beta.id)
