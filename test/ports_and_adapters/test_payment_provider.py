@@ -1,0 +1,23 @@
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+
+from ddd_practice.adapters.fake_payment_provider import FakePaymentProvider
+from ddd_practice.ports.payment_provider import (
+    PaymentProvider,
+    PaymentStatus,
+    PaymentTransaction,
+)
+
+
+@pytest.fixture(params=[FakePaymentProvider])
+def payment_provider(request) -> PaymentProvider:
+    return request.param()
+
+
+def test_payment_provider(payment_provider: PaymentProvider):
+    id1 = uuid4()
+    assert payment_provider.purchase(id1, Decimal("30.0")) == PaymentTransaction(
+        id1, PaymentStatus.SUCCESS, Decimal("30.0")
+    )

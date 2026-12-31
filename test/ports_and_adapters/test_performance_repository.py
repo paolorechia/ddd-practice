@@ -20,6 +20,7 @@ from ddd_practice.model.performance import (
     SeatId,
 )
 from ddd_practice.ports.performance_repository import (
+    HoldNotFound,
     PerformanceNotFound,
     PerformanceRepository,
 )
@@ -138,3 +139,27 @@ def test_unsaved_changes(repository, seats, holds, purchases, refunds):
     assert original_performance.id == id1
     assert len(original_performance.refunds) == len(saved_performance.refunds)
     assert original_performance.is_cancelled == False
+
+
+def test_get_hold(repository, seats, holds, purchases, refunds):
+    id1 = uuid4()
+    now = datetime.now()
+    price_per_seat = Decimal("20.0")
+    repository.save_performance(
+        Performance(id1, now, price_per_seat, seats, holds, purchases, refunds)
+    )
+    saved_performance = repository.get_performance(id1)
+    h = next(iter(saved_performance.holds.values()))
+    retrieved_h = repository.get_hold(saved_performance.id, hold_id=h.id)
+    assert retrieved_h == h
+
+
+def test_get_hold_not_found(repository, seats, holds, purchases, refunds):
+    id1 = uuid4()
+    now = datetime.now()
+    price_per_seat = Decimal("20.0")
+    repository.save_performance(
+        Performance(id1, now, price_per_seat, seats, holds, purchases, refunds)
+    )
+    with pytest.raises(HoldNotFound):
+        repository.get_hold(id1, hold_id=-1)
