@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,7 +11,7 @@ from ddd_practice.adapters.in_memory_customer_repository import (
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
-from ddd_practice.model.errors import DuplicatePurchase, InvalidHoldId
+from ddd_practice.model.errors import DuplicatePurchase, HoldIsNotActive, InvalidHoldId
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.ports.payment_provider import PaymentStatus, PaymentTransaction
 from ddd_practice.ports.performance_repository import (
@@ -105,6 +105,35 @@ def test_purchase_hold(
     assert len(saved_purchases) == 1
     sp = next(iter(saved_purchases.values()))
     assert sp == purchase
+
+
+def test_purchase_expired_hold_fails(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+    customer_alice,
+    payment_provider,
+):
+    hold = hold_seat(
+        clock=fixed_clock,
+        performance_repository=performance_repository,
+        customer_repository=customer_repository,
+        performance_id=performance_beta.id,
+        customer_id=customer_alice.id,
+        seat_id=0,
+    )
+    purchase_clock = FixedClock(
+        current=fixed_clock.now() + timedelta(minutes=10, seconds=1)
+    )
+    with pytest.raises(HoldIsNotActive):
+        purchase_hold(
+            clock=purchase_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            hold_id=hold.id,
+        )
 
 
 def test_purchase_hold_handles_payment_provider_failure_gracefully(

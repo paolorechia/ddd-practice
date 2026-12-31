@@ -1,4 +1,4 @@
-from abc import ABC
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
@@ -24,8 +24,10 @@ class PaymentTransaction:
 
 
 class PaymentProvider(ABC):
+    @abstractmethod
     def purchase_for_hold(self, hold_id: HoldId, amount: Decimal) -> PaymentTransaction:
         raise NotImplementedError
 
+    @abstractmethod
     def get_transaction_for_hold(self, hold_id: HoldId) -> PaymentTransaction | None:
         raise NotImplementedError
