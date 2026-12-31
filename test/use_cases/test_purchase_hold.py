@@ -92,8 +92,8 @@ def test_purchase_hold(
     )
     assert purchase is not None
     # Assert purchase generates successful payment transaction
-    assert payment_provider.transactions[purchase.id] == PaymentTransaction(
-        purchase_id=purchase.id,
+    assert payment_provider.transactions[hold.id] == PaymentTransaction(
+        hold_id=hold.id,
         status=PaymentStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
@@ -141,7 +141,7 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
 
     # Assert purchase generates failed payment transaction
     assert transaction1 == PaymentTransaction(
-        purchase_id=transaction1.purchase_id,
+        hold_id=transaction1.hold_id,
         status=PaymentStatus.FAILURE,
         amount=performance_beta.price_per_seat,
     )
@@ -159,7 +159,7 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
         hold_id=hold.id,
     )
     assert transaction2 == PaymentTransaction(
-        purchase_id=transaction2.purchase_id,
+        hold_id=transaction2.hold_id,
         status=PaymentStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
@@ -167,8 +167,7 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
         performance_id=performance_beta.id
     ).purchases
     assert len(saved_purchases) == 1
-    # TODO: figure a way to not generate transactions with stale purchase_ids
-    assert len(payment_provider.get_transactions()) == 2
+    assert len(payment_provider.get_transactions()) == 1
 
 
 def test_duplicate_purchase_is_idempotent(
@@ -295,11 +294,12 @@ def test_purchase_hold_handles_write_error_gracefully(
         hold_id=hold.id,
     )
     # Assert purchase generates successful payment transaction
-    assert payment_provider.transactions[second_p.id] == PaymentTransaction(
-        purchase_id=second_p.id,
+    assert payment_provider.transactions[hold.id] == PaymentTransaction(
+        hold_id=hold.id,
         status=PaymentStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
+    assert second_p is not None
     assert second_p.hold_id == hold.id
 
     # Assert purchase is stored
@@ -308,3 +308,4 @@ def test_purchase_hold_handles_write_error_gracefully(
     assert len(saved_purchases) == 1
     sp = next(iter(saved_purchases.values()))
     assert sp == second_p
+    assert len(payment_provider.get_transactions()) == 1

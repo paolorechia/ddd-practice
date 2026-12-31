@@ -32,7 +32,7 @@ def purchase_hold(
     existing_purchase = performance_repository.get_purchase(
         performance_id=performance_id, purchase_id=purchase_id
     )
-    existing_transaction = payment_provider.get_transaction(purchase_id=purchase_id)
+    existing_transaction = payment_provider.get_transaction_for_hold(hold_id=hold_id)
 
     if not existing_purchase:
         new_purchase = p.purchase(
@@ -41,10 +41,8 @@ def purchase_hold(
             now=now,
         )
 
-    if not existing_transaction:
-        new_transaction = payment_provider.purchase(purchase_id, p.price_per_seat)
-
-    # Apply model changes, which modifies p
+    if not existing_transaction or existing_transaction.status == PaymentStatus.FAILURE:
+        new_transaction = payment_provider.purchase_for_hold(hold_id, p.price_per_seat)
 
     purchase = new_purchase if new_purchase else existing_purchase
     transaction = new_transaction if new_transaction else existing_transaction
