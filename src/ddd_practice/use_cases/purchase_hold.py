@@ -1,3 +1,4 @@
+from typing import cast
 from uuid import uuid4
 
 from ddd_practice.model.performance import HoldId, PerformanceId, Purchase
@@ -38,9 +39,7 @@ def purchase_hold(
         new_transaction = payment_provider.purchase_for_hold(hold_id, p.price_per_seat)
 
     transaction = new_transaction if new_transaction else existing_transaction
-
-    assert transaction, "Invalid state, should have a transaction here"
-
+    transaction = cast(PaymentTransaction, transaction)
     # Only save purchase once it's confirmed to be successful
     if transaction.status == PaymentStatus.SUCCESS:
         performance_repository.save_performance(p)
