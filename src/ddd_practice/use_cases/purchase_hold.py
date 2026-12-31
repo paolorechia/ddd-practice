@@ -21,7 +21,7 @@ def purchase_hold(
 
     # Fetch entities from database
     p = performance_repository.get_performance(performance_id=performance_id)
-    h = performance_repository.get_hold(performance_id=performance_id, hold_id=hold_id)
+    h = p.get_hold(hold_id)
 
     purchase_id = h.purchase_id if h.purchase_id else uuid4()
 

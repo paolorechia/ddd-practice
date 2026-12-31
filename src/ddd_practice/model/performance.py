@@ -116,6 +116,12 @@ class Performance:
     def number_of_seats(self) -> int:
         return len(self._seats)
 
+    def get_hold(self, hold_id: HoldId) -> Hold:
+        h = self.holds.get(hold_id)
+        if h is None:
+            raise InvalidHoldId
+        return h
+
     @classmethod
     def create(
         cls,

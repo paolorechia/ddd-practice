@@ -11,11 +11,10 @@ from ddd_practice.adapters.in_memory_customer_repository import (
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
-from ddd_practice.model.errors import DuplicatePurchase
+from ddd_practice.model.errors import DuplicatePurchase, InvalidHoldId
 from ddd_practice.model.performance import Customer, Performance
 from ddd_practice.ports.payment_provider import PaymentStatus, PaymentTransaction
 from ddd_practice.ports.performance_repository import (
-    HoldNotFound,
     PerformanceNotFound,
     WriteError,
 )
@@ -244,7 +243,7 @@ def test_invalid_hold_id(
     performance_beta,
     payment_provider,
 ):
-    with pytest.raises(HoldNotFound):
+    with pytest.raises(InvalidHoldId):
         purchase_hold(
             clock=fixed_clock,
             payment_provider=payment_provider,
