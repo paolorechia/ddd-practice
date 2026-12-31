@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from ddd_practice.model.performance import HoldId, PerformanceId, Purchase
 from ddd_practice.ports.clock import ClockProvider
-from ddd_practice.ports.payment_provider import PaymentProvider
+from ddd_practice.ports.payment_provider import PaymentProvider, PaymentStatus
 from ddd_practice.ports.performance_repository import PerformanceRepository
 
 
@@ -26,8 +26,12 @@ def purchase_hold(
         hold_id=h.id,
         now=now,
     )
-    payment_provider.purchase(purchase_id, p.price_per_seat)
 
-    # Save and return
-    performance_repository.save_performance(p)
+    payment_transaction = payment_provider.purchase(purchase_id, p.price_per_seat)
+
+    # Save update if payment is successful
+    if payment_transaction.status == PaymentStatus.SUCCESS:
+        performance_repository.save_performance(p)
+
+    # Otherwise do not
     return purchase

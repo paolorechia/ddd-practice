@@ -6,7 +6,12 @@ from enum import Enum
 from ddd_practice.model.performance import PurchaseId
 
 
+class PaymentError(Exception):
+    pass
+
+
 class PaymentStatus(Enum):
+    PENDING = "PENDING"
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
 

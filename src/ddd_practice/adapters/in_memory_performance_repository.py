@@ -15,7 +15,7 @@ class InMemoryPerformanceRepository(PerformanceRepository):
     def save_performance(self, performance: Performance):
         self._performance[performance.id] = deepcopy(performance)
 
-    def get_performance(self, performance_id: HoldId) -> Performance:
+    def get_performance(self, performance_id: PerformanceId) -> Performance:
         p = self._performance.get(performance_id)
         if p is None:
             raise PerformanceNotFound

@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from ddd_practice.model.performance import PurchaseId
 from ddd_practice.ports.payment_provider import (
+    PaymentError,
     PaymentProvider,
     PaymentStatus,
     PaymentTransaction,
@@ -16,6 +17,11 @@ class FakePaymentProvider(PaymentProvider):
         self.transactions = {}
 
     def purchase(self, purchase_id: PurchaseId, amount: Decimal) -> PaymentTransaction:
+        # Rejects duplicate purchases
+        existing_transaction = self.transactions.get(purchase_id)
+        if existing_transaction:
+            raise PaymentError
+
         if self.should_fail:
             self.transactions[purchase_id] = PaymentTransaction(
                 purchase_id, PaymentStatus.FAILURE, amount

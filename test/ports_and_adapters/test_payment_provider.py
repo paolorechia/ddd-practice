@@ -5,6 +5,7 @@ import pytest
 
 from ddd_practice.adapters.fake_payment_provider import FakePaymentProvider
 from ddd_practice.ports.payment_provider import (
+    PaymentError,
     PaymentProvider,
     PaymentStatus,
     PaymentTransaction,
@@ -21,3 +22,10 @@ def test_payment_provider(payment_provider: PaymentProvider):
     assert payment_provider.purchase(id1, Decimal("30.0")) == PaymentTransaction(
         id1, PaymentStatus.SUCCESS, Decimal("30.0")
     )
+
+
+def test_payment_provider_duplicate_fials(payment_provider: PaymentProvider):
+    id1 = uuid4()
+    payment_provider.purchase(id1, Decimal("30.0"))
+    with pytest.raises(PaymentError):
+        payment_provider.purchase(id1, Decimal("30.0"))
