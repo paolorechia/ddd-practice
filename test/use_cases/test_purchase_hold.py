@@ -84,7 +84,7 @@ def test_purchase_hold(
         customer_id=customer_alice.id,
         seat_id=0,
     )
-    purchase, _ = purchase_hold(
+    purchase = purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
@@ -176,23 +176,24 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
 
     # Second payment attempt should now work and end state is consistent
     payment_provider.should_fail = False
-    _, transaction2 = purchase_hold(
+    purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         hold_id=hold.id,
     )
-    assert transaction2 == PaymentTransaction(
-        hold_id=transaction2.hold_id,
-        status=PaymentStatus.SUCCESS,
-        amount=performance_beta.price_per_seat,
-    )
     saved_purchases = performance_repository.get_performance(
         performance_id=performance_beta.id
     ).purchases
     assert len(saved_purchases) == 1
     assert len(payment_provider.get_transactions()) == 1
+    transaction = next(iter(payment_provider.get_transactions().values()))
+    assert transaction == PaymentTransaction(
+        hold_id=hold.id,
+        status=PaymentStatus.SUCCESS,
+        amount=performance_beta.price_per_seat,
+    )
 
 
 def test_duplicate_purchase_fails(
@@ -309,7 +310,7 @@ def test_purchase_hold_handles_write_error_gracefully(
 
     # Purchase should now work
     performance_repository.fail_on_save = False
-    second_p, _ = purchase_hold(
+    second_p = purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
         performance_repository=performance_repository,

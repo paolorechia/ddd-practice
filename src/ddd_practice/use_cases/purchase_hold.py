@@ -18,7 +18,7 @@ def purchase_hold(
     performance_repository: PerformanceRepository,
     performance_id: PerformanceId,
     hold_id: HoldId,
-) -> tuple[Purchase | None, PaymentTransaction]:
+) -> Purchase:
     now = clock.now()
 
     # Fetch entities from database
@@ -46,4 +46,4 @@ def purchase_hold(
         raise PaymentDeclined
 
     performance_repository.save_performance(p)
-    return purchase, transaction
+    return purchase
