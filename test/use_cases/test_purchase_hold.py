@@ -136,6 +136,8 @@ def test_purchase_expired_hold_fails(
             hold_id=hold.id,
         )
 
+    assert len(payment_provider.get_transactions()) == 0
+
 
 def test_purchase_hold_handles_payment_provider_failure_gracefully(
     fixed_clock,
