@@ -11,7 +11,6 @@ class PaymentError(Exception):
 
 
 class PaymentStatus(Enum):
-    PENDING = "PENDING"
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
 

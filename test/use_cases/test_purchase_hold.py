@@ -20,6 +20,7 @@ from ddd_practice.ports.performance_repository import (
 )
 from ddd_practice.use_cases.create_customer import create_customer
 from ddd_practice.use_cases.create_performance import create_performance
+from ddd_practice.use_cases.errors import PaymentDeclined
 from ddd_practice.use_cases.hold_seat import hold_seat
 from ddd_practice.use_cases.purchase_hold import purchase_hold
 
@@ -154,29 +155,22 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
     )
 
     payment_provider.should_fail = True
-    _, transaction1 = purchase_hold(
-        clock=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        hold_id=hold.id,
-    )
+    with pytest.raises(PaymentDeclined):
+        purchase_hold(
+            clock=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            hold_id=hold.id,
+        )
+
+    # Nothing is stored
     saved_purchases = performance_repository.get_performance(
         performance_id=performance_beta.id
     ).purchases
 
     assert len(saved_purchases) == 0
     assert len(payment_provider.get_transactions()) == 1
-
-    # Assert purchase generates failed payment transaction
-    assert transaction1 == PaymentTransaction(
-        hold_id=transaction1.hold_id,
-        status=PaymentStatus.FAILURE,
-        amount=performance_beta.price_per_seat,
-    )
-    # Assert purchase is stored (but can be reprocessed)
-    p = performance_repository.get_performance(performance_id=performance_beta.id)
-    saved_purchases = p.purchases
 
     # Second payment attempt should now work and end state is consistent
     payment_provider.should_fail = False

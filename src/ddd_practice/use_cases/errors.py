@@ -1,0 +1,2 @@
+class PaymentDeclined(Exception):
+    pass

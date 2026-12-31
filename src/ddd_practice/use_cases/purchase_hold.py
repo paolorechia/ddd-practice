@@ -9,6 +9,7 @@ from ddd_practice.ports.payment_provider import (
     PaymentTransaction,
 )
 from ddd_practice.ports.performance_repository import PerformanceRepository
+from ddd_practice.use_cases.errors import PaymentDeclined
 
 
 def purchase_hold(
@@ -41,8 +42,8 @@ def purchase_hold(
     transaction = new_transaction if new_transaction else existing_transaction
     transaction = cast(PaymentTransaction, transaction)
     # Only save purchase once it's confirmed to be successful
-    if transaction.status == PaymentStatus.SUCCESS:
-        performance_repository.save_performance(p)
-        return purchase, transaction
+    if transaction.status == PaymentStatus.FAILURE:
+        raise PaymentDeclined
 
-    return None, transaction
+    performance_repository.save_performance(p)
+    return purchase, transaction
