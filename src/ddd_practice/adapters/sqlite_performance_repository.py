@@ -60,7 +60,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
             (
                 performance.id.hex,
                 performance.datetime_start,
-                float(performance.price_per_seat),
+                str(performance.price_per_seat),
                 performance.is_cancelled,
             ),
         )
@@ -144,7 +144,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
             (
                 refund.id.hex,
                 refund.purchase_id.hex,
-                float(refund.refunded_value),
+                str(refund.refunded_value),
                 refund.partial_refund_id.hex if refund.partial_refund_id else None,
                 performance.id.hex,
             )
