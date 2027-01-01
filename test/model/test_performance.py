@@ -194,35 +194,39 @@ def test_sales_should_be_blocked_if_show_has_started(performance_zeus, customer_
 def test_refund_100_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(uuid4(), p.id, NOW)
+    r = performance_zeus.cancel_purchase(uuid4(), p.id, NOW)
     assert r.refunded_value == performance_zeus.price_per_seat
 
 
 def test_refund_100_pct_upper_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3))
+    r = performance_zeus.cancel_purchase(uuid4(), p.id, NOW + timedelta(days=3))
     assert r.refunded_value == performance_zeus.price_per_seat
 
 
 def test_refund_50_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=3, seconds=1))
+    r = performance_zeus.cancel_purchase(
+        uuid4(), p.id, NOW + timedelta(days=3, seconds=1)
+    )
     assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
 
 
 def test_refund_50_pct_upper_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=4, hours=22))
+    r = performance_zeus.cancel_purchase(
+        uuid4(), p.id, NOW + timedelta(days=4, hours=22)
+    )
     assert r.refunded_value == performance_zeus.price_per_seat * Decimal("0.5")
 
 
 def test_refund_0_pct_lower_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(
+    r = performance_zeus.cancel_purchase(
         uuid4(), p.id, NOW + timedelta(days=4, hours=22, seconds=1)
     )
     assert r.refunded_value == 0
@@ -231,7 +235,7 @@ def test_refund_0_pct_lower_bound(performance_zeus, customer_john):
 def test_refund_0_pct_upper_bound(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    r = performance_zeus.refund(
+    r = performance_zeus.cancel_purchase(
         uuid4(), p.id, NOW + timedelta(days=4, hours=23, minutes=59, seconds=59)
     )
     assert r.refunded_value == 0
@@ -241,27 +245,27 @@ def test_refund_has_already_started(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     with pytest.raises(PerformanceHasAlreadyStarted):
-        performance_zeus.refund(uuid4(), p.id, NOW + timedelta(days=5))
+        performance_zeus.cancel_purchase(uuid4(), p.id, NOW + timedelta(days=5))
 
 
 def test_refund_invalid_purchase_id(performance_zeus):
     with pytest.raises(InvalidPurchaseId):
-        performance_zeus.refund(uuid4(), -1, NOW)
+        performance_zeus.cancel_purchase(uuid4(), -1, NOW)
 
 
 def test_refunded_seat_can_be_held_again(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    performance_zeus.refund(uuid4(), p.id, NOW)
+    performance_zeus.cancel_purchase(uuid4(), p.id, NOW)
     performance_zeus.hold(uuid4(), customer_john, 0, NOW)
 
 
 def test_refund_cannot_be_done_twice(performance_zeus, customer_john):
     h = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
-    performance_zeus.refund(uuid4(), p.id, NOW)
+    performance_zeus.cancel_purchase(uuid4(), p.id, NOW)
     with pytest.raises(DuplicateRefund):
-        performance_zeus.refund(uuid4(), p.id, NOW)
+        performance_zeus.cancel_purchase(uuid4(), p.id, NOW)
 
 
 def test_refund_id_cannot_be_reused(performance_zeus, customer_john):
@@ -271,9 +275,9 @@ def test_refund_id_cannot_be_reused(performance_zeus, customer_john):
     p = performance_zeus.purchase(uuid4(), h.id, NOW)
     p2 = performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    performance_zeus.refund(id, p.id, NOW)
+    performance_zeus.cancel_purchase(id, p.id, NOW)
     with pytest.raises(DuplicateRefund):
-        performance_zeus.refund(id, p2.id, NOW)
+        performance_zeus.cancel_purchase(id, p2.id, NOW)
 
 
 def test_performance_cancel(performance_zeus, customer_john, customer_bob):
@@ -325,7 +329,7 @@ def test_performance_cancel_blocks_refund(performance_zeus, customer_john):
     performance_zeus.cancel([uuid4()], NOW)
 
     with pytest.raises(PerformanceIsCancelled):
-        performance_zeus.refund(uuid4(), p0.id, NOW)
+        performance_zeus.cancel_purchase(uuid4(), p0.id, NOW)
 
 
 def test_cannot_cancel_twice(performance_zeus):
@@ -381,7 +385,9 @@ def test_performance_cancel_refunds_upgrades_to_full(
     p1 = performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    r = performance_zeus.refund(uuid4(), p1.id, NOW + timedelta(days=4, hours=23))
+    r = performance_zeus.cancel_purchase(
+        uuid4(), p1.id, NOW + timedelta(days=4, hours=23)
+    )
     assert r.refunded_value == 0
 
     refund_ids = [uuid4(), uuid4()]
@@ -411,7 +417,9 @@ def test_performance_cancel_refunds_upgrades_to_full_2(
     p1 = performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    r = performance_zeus.refund(uuid4(), p1.id, NOW + timedelta(days=3, hours=20))
+    r = performance_zeus.cancel_purchase(
+        uuid4(), p1.id, NOW + timedelta(days=3, hours=20)
+    )
     assert r.refunded_value == Decimal("25.0")
 
     refund_ids = [uuid4(), uuid4()]
@@ -441,7 +449,7 @@ def test_performance_cancel_works_with_only_partial_refunds(
     p1 = performance_zeus.purchase(uuid4(), h1.id, NOW)
     p2 = performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    performance_zeus.refund(uuid4(), p1.id, NOW + timedelta(days=3, hours=20))
-    performance_zeus.refund(uuid4(), p2.id, NOW + timedelta(days=3, hours=20))
+    performance_zeus.cancel_purchase(uuid4(), p1.id, NOW + timedelta(days=3, hours=20))
+    performance_zeus.cancel_purchase(uuid4(), p2.id, NOW + timedelta(days=3, hours=20))
     performance_zeus.cancel([uuid4(), uuid4()], NOW + timedelta(days=5))
     assert performance_zeus.is_cancelled

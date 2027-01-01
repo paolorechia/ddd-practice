@@ -282,7 +282,7 @@ class Performance:
         self._holds[hold_id] = replace(self._holds[hold_id], purchase_id=purchase_id)
         return purchase
 
-    def refund(
+    def cancel_purchase(
         self,
         refund_id: RefundId,
         purchase_id: PurchaseId,
