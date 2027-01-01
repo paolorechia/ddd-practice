@@ -71,12 +71,14 @@ def test_cancel_performance(
     performance_repository,
     performance_beta,
     uuid_generator,
+    payment_provider,
 ):
     cancel_performance(
         clock_provider=fixed_clock,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         uuid_generator=uuid_generator,
+        payment_provider=payment_provider,
     )
     p = performance_repository.get_performance(performance_beta.id)
     assert p.is_cancelled
@@ -86,6 +88,7 @@ def test_cancel_performance_invalid_id(
     fixed_clock,
     performance_repository,
     uuid_generator,
+    payment_provider,
 ):
     with pytest.raises(PerformanceNotFound):
         cancel_performance(
@@ -93,6 +96,7 @@ def test_cancel_performance_invalid_id(
             performance_repository=performance_repository,
             performance_id=-1,  # type: ignore
             uuid_generator=uuid_generator,
+            payment_provider=payment_provider,
         )
 
 
@@ -102,12 +106,14 @@ def test_cancel_performance_blocks_new_holds(
     customer_repository,
     performance_beta,
     uuid_generator,
+    payment_provider,
 ):
     cancel_performance(
         clock_provider=fixed_clock,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         uuid_generator=uuid_generator,
+        payment_provider=payment_provider,
     )
     customer_alice = create_customer(customer_repository, "Alice")
 
@@ -122,7 +128,88 @@ def test_cancel_performance_blocks_new_holds(
         )
 
 
-def test_cancel_performance_refunds_correctly(
+def test_cancel_performance_blocks_purchases(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+    uuid_generator,
+    payment_provider,
+):
+    customer_alice = create_customer(customer_repository, "Alice")
+
+    ha = hold_seat(
+        fixed_clock,
+        customer_alice.id,
+        performance_beta.id,
+        customer_repository,
+        performance_repository,
+        0,
+    )
+
+    cancel_performance(
+        clock_provider=fixed_clock,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        uuid_generator=uuid_generator,
+        payment_provider=payment_provider,
+    )
+
+    with pytest.raises(PerformanceIsCancelled):
+        purchase_hold(
+            clock=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            hold_id=ha.id,  # type: ignore
+        )
+
+
+def test_cancel_performance_blocks_refunds(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+    uuid_generator,
+    payment_provider,
+):
+    customer_alice = create_customer(customer_repository, "Alice")
+
+    ha = hold_seat(
+        fixed_clock,
+        customer_alice.id,
+        performance_beta.id,
+        customer_repository,
+        performance_repository,
+        0,
+    )
+
+    pa = purchase_hold(
+        clock=fixed_clock,
+        payment_provider=payment_provider,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        hold_id=ha.id,  # type: ignore
+    )
+    cancel_performance(
+        clock_provider=fixed_clock,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        uuid_generator=uuid_generator,
+        payment_provider=payment_provider,
+    )
+
+    with pytest.raises(PerformanceIsCancelled):
+        cancel_purchase(
+            clock_provider=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            purchase_id=pa.id,
+        )
+
+
+def test_cancel_performance_refunds_purchases(
     fixed_clock,
     customer_repository,
     performance_repository,
@@ -131,9 +218,6 @@ def test_cancel_performance_refunds_correctly(
     uuid_generator,
 ):
     customer_alice = create_customer(customer_repository, "Alice")
-    customer_bob = create_customer(customer_repository, "Bob")
-    customer_charles = create_customer(customer_repository, "Charles")
-
     hold_alice = hold_seat(
         clock=fixed_clock,
         performance_repository=performance_repository,
@@ -142,25 +226,6 @@ def test_cancel_performance_refunds_correctly(
         customer_id=customer_alice.id,
         seat_id=0,
     )
-
-    hold_bob = hold_seat(
-        clock=fixed_clock,
-        performance_repository=performance_repository,
-        customer_repository=customer_repository,
-        performance_id=performance_beta.id,
-        customer_id=customer_bob.id,
-        seat_id=5,
-    )
-
-    hold_seat(
-        clock=fixed_clock,
-        performance_repository=performance_repository,
-        customer_repository=customer_repository,
-        performance_id=performance_beta.id,
-        customer_id=customer_charles.id,
-        seat_id=10,
-    )
-
     purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
@@ -169,25 +234,12 @@ def test_cancel_performance_refunds_correctly(
         hold_id=hold_alice.id,  # type: ignore
     )
 
-    p_bob = purchase_hold(
-        clock=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        hold_id=hold_bob.id,  # type: ignore
-    )
-
-    cancel_purchase(
-        clock_provider=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        purchase_id=p_bob.id,
-    )
-
     cancel_performance(
         clock_provider=fixed_clock,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         uuid_generator=uuid_generator,
+        payment_provider=payment_provider,
     )
+
+    assert len(payment_provider.cancellation_refund_transactions) == 1

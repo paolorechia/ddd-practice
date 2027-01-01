@@ -8,6 +8,7 @@ from ddd_practice.ports.payment_provider import (
     PaymentError,
     PaymentProvider,
     PaymentTransaction,
+    PerformanceCancellationRefundTransaction,
     RefundTransaction,
     TransactionStatus,
 )
@@ -46,3 +47,34 @@ def test_refund(payment_provider: PaymentProvider):
     assert payment_provider.refund_for_purchase(
         id1, Decimal("30.0")
     ) == RefundTransaction(id1, TransactionStatus.SUCCESS, Decimal("30.0"))
+
+
+def test_refund_for_cancellation(payment_provider: PaymentProvider):
+    id1 = uuid4()
+    assert payment_provider.refund_for_performance_cancellation(
+        id1, None, Decimal("30.0")
+    ) == PerformanceCancellationRefundTransaction(
+        id1, None, TransactionStatus.SUCCESS, Decimal("30.0")
+    )
+
+
+def test_refund_for_cancellation_with_partial_refund(payment_provider: PaymentProvider):
+    id2 = uuid4()
+    id3 = uuid4()
+    assert payment_provider.refund_for_performance_cancellation(
+        id2, id3, Decimal("30.0")
+    ) == PerformanceCancellationRefundTransaction(
+        id2, id3, TransactionStatus.SUCCESS, Decimal("30.0")
+    )
+
+
+def test_refund_for_cancellation_fails(payment_provider: PaymentProvider):
+    id1 = uuid4()
+    fake_provider = FakePaymentProvider()
+    fake_provider.should_fail = True
+
+    assert fake_provider.refund_for_performance_cancellation(
+        id1, None, Decimal("30.0")
+    ) == PerformanceCancellationRefundTransaction(
+        id1, None, TransactionStatus.FAILURE, Decimal("30.0")
+    )
