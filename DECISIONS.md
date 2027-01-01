@@ -15,3 +15,5 @@ Option 2 is the "better" way, however more complex
 In both (2) and (3), the actual refund can be seen as outside of the core aggregate block, since for the Theather, taking some time to refund is OK.
 
 This is different than receiving a payment, where proceeding with a failed payment is not acceptable.
+
+4) The payment provider is kept unrealistically simple. Real payment providers are much more complex, which is outside of the scope of this exercise to model.
