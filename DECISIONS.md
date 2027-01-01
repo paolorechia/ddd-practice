@@ -17,3 +17,5 @@ In both (2) and (3), the actual refund can be seen as outside of the core aggreg
 This is different than receiving a payment, where proceeding with a failed payment is not acceptable.
 
 4) The payment provider is kept unrealistically simple. Real payment providers are much more complex, which is outside of the scope of this exercise to model.
+
+5) The SQLite adapter is simple and not well tested. It's just to exercise swapping an adapter.
