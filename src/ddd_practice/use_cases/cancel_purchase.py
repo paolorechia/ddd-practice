@@ -20,11 +20,11 @@ def cancel_purchase(
 
     performance = performance_repository.get_performance(performance_id)
     refund = performance.cancel_purchase(refund_id, purchase_id, clock_provider.now())
+    performance_repository.save_performance(performance)
 
     tx = payment_provider.get_refund_for_purchase(purchase_id)
 
     if not tx or tx.status != TransactionStatus.SUCCESS:
         tx = payment_provider.refund_for_purchase(purchase_id, refund.refunded_value)
 
-    performance_repository.save_performance(performance)
     return refund
