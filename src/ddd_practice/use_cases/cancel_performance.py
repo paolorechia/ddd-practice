@@ -14,3 +14,5 @@ def cancel_performance(
     generator = uuid_generator.uuid_generator()
     p = performance_repository.get_performance(performance_id)
     p.cancel(generator, clock_provider.now())
+
+    performance_repository.save_performance(p)

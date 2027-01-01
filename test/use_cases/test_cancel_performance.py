@@ -12,7 +12,9 @@ from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
 )
 from ddd_practice.adapters.uuid4_generator import UUID4Generator
+from ddd_practice.model.errors import PerformanceIsCancelled
 from ddd_practice.model.performance import Performance
+from ddd_practice.ports.performance_repository import PerformanceNotFound
 from ddd_practice.use_cases.cancel_performance import cancel_performance
 from ddd_practice.use_cases.cancel_purchase import cancel_purchase
 from ddd_practice.use_cases.create_customer import create_customer
@@ -65,6 +67,62 @@ def uuid_generator() -> UUID4Generator:
 
 
 def test_cancel_performance(
+    fixed_clock,
+    performance_repository,
+    performance_beta,
+    uuid_generator,
+):
+    cancel_performance(
+        clock_provider=fixed_clock,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        uuid_generator=uuid_generator,
+    )
+    p = performance_repository.get_performance(performance_beta.id)
+    assert p.is_cancelled
+
+
+def test_cancel_performance_invalid_id(
+    fixed_clock,
+    performance_repository,
+    uuid_generator,
+):
+    with pytest.raises(PerformanceNotFound):
+        cancel_performance(
+            clock_provider=fixed_clock,
+            performance_repository=performance_repository,
+            performance_id=-1,  # type: ignore
+            uuid_generator=uuid_generator,
+        )
+
+
+def test_cancel_performance_blocks_new_holds(
+    fixed_clock,
+    performance_repository,
+    customer_repository,
+    performance_beta,
+    uuid_generator,
+):
+    cancel_performance(
+        clock_provider=fixed_clock,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        uuid_generator=uuid_generator,
+    )
+    customer_alice = create_customer(customer_repository, "Alice")
+
+    with pytest.raises(PerformanceIsCancelled):
+        hold_seat(
+            fixed_clock,
+            customer_alice.id,
+            performance_beta.id,
+            customer_repository,
+            performance_repository,
+            0,
+        )
+
+
+def test_cancel_performance_refunds_correctly(
     fixed_clock,
     customer_repository,
     performance_repository,
