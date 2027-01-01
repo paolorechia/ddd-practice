@@ -16,9 +16,13 @@ def cancel_performance(
     generator = uuid_generator.uuid_generator()
     p = performance_repository.get_performance(performance_id)
     refunds = p.cancel(generator, clock_provider.now())
+
+    performance_repository.save_performance(p)
+
+    # Since we have a batch of refunds, this could go wrong in a different number of ways
+    # We try to refund everyone, but if it fails, we cannot fix it in this use case
+    # A separate retry mechanism must be developed to ensure all refunds are issued
     for r in refunds:
         payment_provider.refund_for_performance_cancellation(
             r.purchase_id, r.partial_refund_id, r.refunded_value
         )
-
-    performance_repository.save_performance(p)

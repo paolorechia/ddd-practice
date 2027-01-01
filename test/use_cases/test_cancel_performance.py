@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -209,13 +209,15 @@ def test_cancel_performance_blocks_refunds(
         )
 
 
-def test_cancel_performance_refunds_purchases(
+@pytest.mark.parametrize("timedelta_days", [10, 30, 90, 120])
+def test_cancel_performance_refunds_purchases_in_full(
     fixed_clock,
     customer_repository,
     performance_repository,
     performance_beta,
     payment_provider,
     uuid_generator,
+    timedelta_days,
 ):
     customer_alice = create_customer(customer_repository, "Alice")
     hold_alice = hold_seat(
@@ -226,6 +228,14 @@ def test_cancel_performance_refunds_purchases(
         customer_id=customer_alice.id,
         seat_id=0,
     )
+    hold_alice2 = hold_seat(
+        clock=fixed_clock,
+        performance_repository=performance_repository,
+        customer_repository=customer_repository,
+        performance_id=performance_beta.id,
+        customer_id=customer_alice.id,
+        seat_id=1,
+    )
     purchase_hold(
         clock=fixed_clock,
         payment_provider=payment_provider,
@@ -233,13 +243,27 @@ def test_cancel_performance_refunds_purchases(
         performance_id=performance_beta.id,
         hold_id=hold_alice.id,  # type: ignore
     )
-
+    purchase_hold(
+        clock=fixed_clock,
+        payment_provider=payment_provider,
+        performance_repository=performance_repository,
+        performance_id=performance_beta.id,
+        hold_id=hold_alice2.id,  # type: ignore
+    )
+    clock = FixedClock(fixed_clock.now() + timedelta(days=timedelta_days))
     cancel_performance(
-        clock_provider=fixed_clock,
+        clock_provider=clock,
         performance_repository=performance_repository,
         performance_id=performance_beta.id,
         uuid_generator=uuid_generator,
         payment_provider=payment_provider,
     )
 
-    assert len(payment_provider.cancellation_refund_transactions) == 1
+    assert len(payment_provider.cancellation_refund_transactions) == 2
+    assert (
+        sum(
+            tx.amount
+            for tx in payment_provider.cancellation_refund_transactions.values()
+        )
+        == performance_beta.price_per_seat * 2
+    )
