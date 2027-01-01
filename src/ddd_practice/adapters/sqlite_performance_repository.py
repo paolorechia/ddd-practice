@@ -1,5 +1,6 @@
 import sqlite3
 from datetime import datetime
+from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
@@ -46,6 +47,13 @@ class SQLitePerformanceRepository(PerformanceRepository):
     def _insert_performance(self, performance: Performance, connection):
         connection.execute(
             """
+            DELETE FROM PERFORMANCE
+            WHERE id = ?
+            """,
+            [performance.id.hex],
+        )
+        connection.execute(
+            """
             INSERT INTO PERFORMANCE
             VALUES (?, ?, ?, ?)
             """,
@@ -60,6 +68,13 @@ class SQLitePerformanceRepository(PerformanceRepository):
     def _insert_seats(self, performance: Performance, connection: sqlite3.Connection):
         n = performance.number_of_seats
         rows = [(i, performance.id.hex) for i in range(n)]
+        connection.execute(
+            """
+            DELETE FROM SEAT
+            WHERE performance_id = ?
+            """,
+            [performance.id.hex],
+        )
         connection.executemany(
             """
             INSERT into SEAT
@@ -80,6 +95,13 @@ class SQLitePerformanceRepository(PerformanceRepository):
             )
             for hold in performance.holds.values()
         ]
+        connection.execute(
+            """
+            DELETE FROM hold
+            WHERE performance_id = ?
+            """,
+            [performance.id.hex],
+        )
         connection.executemany(
             """
             INSERT into hold
@@ -102,6 +124,13 @@ class SQLitePerformanceRepository(PerformanceRepository):
             )
             for purchase in performance.purchases.values()
         ]
+        connection.execute(
+            """
+            DELETE FROM refund
+            WHERE performance_id = ?
+            """,
+            [performance.id.hex],
+        )
         connection.executemany(
             """
             INSERT into purchase
@@ -121,6 +150,13 @@ class SQLitePerformanceRepository(PerformanceRepository):
             )
             for refund in performance.refunds.values()
         ]
+        connection.execute(
+            """
+            DELETE FROM refund
+            WHERE performance_id = ?
+            """,
+            [performance.id.hex],
+        )
         connection.executemany(
             """
             INSERT into refund
@@ -129,127 +165,15 @@ class SQLitePerformanceRepository(PerformanceRepository):
             rows,
         )
 
-    def _update_performance(self, performance: Performance, connection):
-        connection.execute(
-            """
-            UPDATE PERFORMANCE
-            SET datetime_start = ?,
-                price_per_seat =?, 
-                is_cancelled = ?
-            WHERE id = ?
-            """,
-            (
-                performance.datetime_start,
-                float(performance.price_per_seat),
-                performance.is_cancelled,
-                performance.id.hex,
-            ),
-        )
-
-    def _update_seats(self, performance: Performance, connection: sqlite3.Connection):
-        n = performance.number_of_seats
-        rows = [(i, performance.id.hex) for i in range(n)]
-        connection.execute(
-            """
-            DELETE FROM SEAT
-            WHERE performance_id = ?
-            """,
-            [performance.id.hex],
-        )
-        connection.executemany(
-            """
-            INSERT into SEAT
-            VALUES (?, ?)
-            """,
-            rows,
-        )
-
-    def _update_holds(self, performance: Performance, connection: sqlite3.Connection):
-        rows = [
-            (
-                hold.seat_id,
-                hold.customer_id.hex,
-                hold.expiry_time,
-                hold.purchase_id,
-                hold.id.hex,
-            )
-            for hold in performance.holds.values()
-        ]
-        connection.executemany(
-            """
-            UPDATE hold
-            SET seat_id=?,
-                customer_id=?,
-                expiry_time=?,
-                purchase_id=?
-            WHERE id = ?
-            """,
-            rows,
-        )
-
-    def _update_purchases(
-        self, performance: Performance, connection: sqlite3.Connection
-    ):
-        rows = [
-            (
-                purchase.hold_id.hex,
-                purchase.customer_id.hex,
-                purchase.seat_id,
-                purchase.refund_id.hex if purchase.refund_id else None,
-                purchase.id.hex,
-            )
-            for purchase in performance.purchases.values()
-        ]
-        connection.executemany(
-            """
-            UPDATE purchase
-            SET hold_id = ?,
-                customer_id = ?,
-                seat_id = ?,
-                refund_id = ?
-            WHERE id = ?
-            """,
-            rows,
-        )
-
-    def _update_refunds(self, performance: Performance, connection: sqlite3.Connection):
-        rows = [
-            (
-                refund.purchase_id.hex,
-                float(refund.refunded_value),
-                refund.partial_refund_id.hex if refund.partial_refund_id else None,
-                refund.id.hex,
-            )
-            for refund in performance.refunds.values()
-        ]
-        connection.executemany(
-            """
-            UPDATE refund
-            SET purchase_id = ?,
-                refunded_value = ?,
-                partial_refund_id = ?
-            WHERE id = ?
-            """,
-            rows,
-        )
-
     def save_performance(self, performance: Performance):
         if self.fail_on_save:
             raise WriteError
 
-        try:
-            self.get_performance(performance_id=performance.id)
-            self._update_performance(performance, self.connection)
-            self._update_seats(performance, self.connection)
-            self._update_holds(performance, self.connection)
-            self._update_purchases(performance, self.connection)
-            self._update_refunds(performance, self.connection)
-        except PerformanceNotFound:
-            self._insert_performance(performance, self.connection)
-            self._insert_seats(performance, self.connection)
-            self._insert_holds(performance, self.connection)
-            self._insert_purchases(performance, self.connection)
-            self._insert_refunds(performance, self.connection)
+        self._insert_performance(performance, self.connection)
+        self._insert_seats(performance, self.connection)
+        self._insert_holds(performance, self.connection)
+        self._insert_purchases(performance, self.connection)
+        self._insert_refunds(performance, self.connection)
 
         self.connection.commit()
 
@@ -271,7 +195,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
         return Performance(
             _id=UUID(record[0]),
             _datetime_start=datetime.fromisoformat(record[1]),
-            _price_per_seat=record[2],
+            _price_per_seat=Decimal(record[2]),
             _is_cancelled=record[3],
             _seats={},
         )
@@ -352,7 +276,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
             UUID(r[0]): Refund(
                 id=UUID(r[0]),
                 purchase_id=UUID(r[1]),
-                refunded_value=float(r[2]),
+                refunded_value=Decimal(r[2]),
                 partial_refund_id=UUID(r[3]) if r[3] else None,
             )
             for r in hold_records
