@@ -45,7 +45,7 @@ class PaymentProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_refunds_for_purchase(
+    def get_refund_for_purchase(
         self, purchase_id: PurchaseId
-    ) -> list[RefundTransaction] | None:
+    ) -> RefundTransaction | None:
         raise NotImplementedError

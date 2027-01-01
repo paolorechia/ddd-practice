@@ -1,4 +1,3 @@
-from collections import defaultdict
 from copy import deepcopy
 from decimal import Decimal
 
@@ -15,11 +14,11 @@ from ddd_practice.ports.payment_provider import (
 class FakePaymentProvider(PaymentProvider):
     should_fail = False
     transactions: dict[HoldId, PaymentTransaction]
-    refund_transactions: dict[PurchaseId, list[RefundTransaction]]
+    refund_transactions: dict[PurchaseId, RefundTransaction]
 
     def __init__(self):
         self.transactions = {}
-        self.refund_transactions = defaultdict(list)
+        self.refund_transactions = {}
 
     def purchase_for_hold(self, hold_id: HoldId, amount: Decimal) -> PaymentTransaction:
         # Rejects duplicate purchases
@@ -58,10 +57,10 @@ class FakePaymentProvider(PaymentProvider):
         if self.should_fail:
             tx.status = TransactionStatus.FAILURE
 
-        self.refund_transactions[purchase_id].append(tx)
-        return tx
+        self.refund_transactions[purchase_id] = tx
+        return deepcopy(tx)
 
-    def get_refunds_for_purchase(
+    def get_refund_for_purchase(
         self, purchase_id: PurchaseId
-    ) -> list[RefundTransaction] | None:
+    ) -> RefundTransaction | None:
         return deepcopy(self.refund_transactions.get(purchase_id))

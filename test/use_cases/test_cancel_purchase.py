@@ -14,11 +14,11 @@ from ddd_practice.adapters.in_memory_performance_repository import (
 )
 from ddd_practice.model.errors import DuplicateRefund, InvalidPurchaseId
 from ddd_practice.model.performance import Customer, Hold, Performance, Purchase
-from ddd_practice.ports.payment_provider import TransactionStatus
 from ddd_practice.ports.performance_repository import WriteError
 from ddd_practice.use_cases.cancel_purchase import cancel_purchase
 from ddd_practice.use_cases.create_customer import create_customer
 from ddd_practice.use_cases.create_performance import create_performance
+from ddd_practice.use_cases.errors import PaymentDeclined
 from ddd_practice.use_cases.hold_seat import hold_seat
 from ddd_practice.use_cases.purchase_hold import purchase_hold
 
@@ -178,13 +178,15 @@ def test_cancel_purchase_fails_gracefully(
     payment_provider,
 ):
     payment_provider.should_fail = True
-    cancel_purchase(
-        clock_provider=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        purchase_id=purchase.id,
-    )
+
+    with pytest.raises(PaymentDeclined):
+        cancel_purchase(
+            clock_provider=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            purchase_id=purchase.id,
+        )
 
     p = performance_repository.get_performance(performance_beta.id)
     assert len(p.refunds) == 0
@@ -198,13 +200,14 @@ def test_cancel_purchase_failed_attempt_can_be_retried(
     payment_provider,
 ):
     payment_provider.should_fail = True
-    cancel_purchase(
-        clock_provider=fixed_clock,
-        payment_provider=payment_provider,
-        performance_repository=performance_repository,
-        performance_id=performance_beta.id,
-        purchase_id=purchase.id,
-    )
+    with pytest.raises(PaymentDeclined):
+        cancel_purchase(
+            clock_provider=fixed_clock,
+            payment_provider=payment_provider,
+            performance_repository=performance_repository,
+            performance_id=performance_beta.id,
+            purchase_id=purchase.id,
+        )
     p = performance_repository.get_performance(performance_beta.id)
     assert len(p.refunds) == 0
 
@@ -219,15 +222,9 @@ def test_cancel_purchase_failed_attempt_can_be_retried(
 
     p = performance_repository.get_performance(performance_beta.id)
     assert len(p.refunds) == 1
-    success_transactions = [
-        tx
-        for tx in payment_provider.refund_transactions[purchase.id]
-        if tx.status == TransactionStatus.SUCCESS
-    ]
-    assert len(success_transactions) == 1
+    assert len(payment_provider.refund_transactions) == 1
 
 
-@pytest.mark.skip("Fix bug")
 def test_cancel_purchase_handles_write_error(
     fixed_clock,
     performance_repository,
@@ -254,9 +251,4 @@ def test_cancel_purchase_handles_write_error(
     )
     p = performance_repository.get_performance(performance_beta.id)
     assert len(p.refunds) == 1
-    success_transactions = [
-        tx
-        for tx in payment_provider.refund_transactions[purchase.id]
-        if tx.status == TransactionStatus.SUCCESS
-    ]
-    assert len(success_transactions) == 1
+    assert len(payment_provider.refund_transactions) == 1

@@ -7,6 +7,7 @@ from ddd_practice.ports.payment_provider import (
     TransactionStatus,
 )
 from ddd_practice.ports.performance_repository import PerformanceRepository
+from ddd_practice.use_cases.errors import PaymentDeclined
 
 
 def cancel_purchase(
@@ -21,10 +22,13 @@ def cancel_purchase(
     performance = performance_repository.get_performance(performance_id)
     refund = performance.cancel_purchase(refund_id, purchase_id, clock_provider.now())
 
-    transaction = payment_provider.refund_for_purchase(
-        purchase_id, refund.refunded_value
-    )
-    if transaction.status == TransactionStatus.SUCCESS:
-        performance_repository.save_performance(performance)
+    tx = payment_provider.get_refund_for_purchase(purchase_id)
 
+    if not tx or tx.status != TransactionStatus.SUCCESS:
+        tx = payment_provider.refund_for_purchase(purchase_id, refund.refunded_value)
+
+    if tx.status == TransactionStatus.FAILURE:
+        raise PaymentDeclined
+
+    performance_repository.save_performance(performance)
     return refund
