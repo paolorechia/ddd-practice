@@ -14,16 +14,22 @@ from ddd_practice.model.performance import (
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
-    InvalidRefundIdList,
     InvalidSeatId,
     Performance,
     PerformanceHasAlreadyStarted,
     PerformanceIsCancelled,
-    RefundId,
     SeatAlreadyTaken,
 )
 
 NOW = datetime(2027, 3, 1, 12, 0)
+
+
+def uuid4_generator():
+    while True:
+        yield uuid4()
+
+
+UUID4_GENERATOR = uuid4_generator()
 
 
 @pytest.fixture
@@ -287,8 +293,7 @@ def test_performance_cancel(performance_zeus, customer_john, customer_bob):
     performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    refund_ids = [uuid4(), uuid4()]
-    refunds = performance_zeus.cancel(refund_ids, NOW)
+    refunds = performance_zeus.cancel(UUID4_GENERATOR, NOW)
     assert performance_zeus.is_cancelled
     assert len(performance_zeus.active_holds(NOW)) == 0
     assert len(performance_zeus.active_purchases()) == 0
@@ -296,29 +301,15 @@ def test_performance_cancel(performance_zeus, customer_john, customer_bob):
     assert len(refunds) == 2
 
 
-def test_performance_cancel_fails_with_id_list_empty(
-    performance_zeus, customer_john, customer_bob
-):
-    performance_zeus.hold(uuid4(), customer_john, 0, NOW)
-    h1 = performance_zeus.hold(uuid4(), customer_john, 1, NOW)
-    h2 = performance_zeus.hold(uuid4(), customer_bob, 2, NOW)
-    performance_zeus.purchase(uuid4(), h1.id, NOW)
-    performance_zeus.purchase(uuid4(), h2.id, NOW)
-
-    refund_ids: list[RefundId] = []
-    with pytest.raises(InvalidRefundIdList):
-        performance_zeus.cancel(refund_ids, NOW)
-
-
 def test_performance_cancel_blocks_hold(performance_zeus, customer_john):
-    performance_zeus.cancel([], NOW)
+    performance_zeus.cancel(UUID4_GENERATOR, NOW)
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.hold(uuid4(), customer_john, 0, NOW)
 
 
 def test_performance_cancel_blocks_purchase(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
-    performance_zeus.cancel([], NOW)
+    performance_zeus.cancel(UUID4_GENERATOR, NOW)
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.purchase(uuid4(), h0.id, NOW)
 
@@ -326,16 +317,16 @@ def test_performance_cancel_blocks_purchase(performance_zeus, customer_john):
 def test_performance_cancel_blocks_refund(performance_zeus, customer_john):
     h0 = performance_zeus.hold(uuid4(), customer_john, 0, NOW)
     p0 = performance_zeus.purchase(uuid4(), h0.id, NOW)
-    performance_zeus.cancel([uuid4()], NOW)
+    performance_zeus.cancel(UUID4_GENERATOR, NOW)
 
     with pytest.raises(PerformanceIsCancelled):
         performance_zeus.cancel_purchase(uuid4(), p0.id, NOW)
 
 
 def test_cannot_cancel_twice(performance_zeus):
-    performance_zeus.cancel([], NOW)
+    performance_zeus.cancel(UUID4_GENERATOR, NOW)
     with pytest.raises(PerformanceIsCancelled):
-        performance_zeus.cancel([], NOW)
+        performance_zeus.cancel(UUID4_GENERATOR, NOW)
 
 
 def test_performance_cancel_full_refund(performance_zeus, customer_john, customer_bob):
@@ -345,9 +336,8 @@ def test_performance_cancel_full_refund(performance_zeus, customer_john, custome
     performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    refund_ids = [uuid4(), uuid4()]
     refunds = performance_zeus.cancel(
-        refund_ids, NOW + timedelta(days=4, hours=23, minutes=59)
+        UUID4_GENERATOR, NOW + timedelta(days=4, hours=23, minutes=59)
     )
     assert performance_zeus.is_cancelled
     assert len(performance_zeus.active_holds(NOW)) == 0
@@ -367,8 +357,7 @@ def test_performance_cancel_works_even_after_start(
     performance_zeus.purchase(uuid4(), h1.id, NOW)
     performance_zeus.purchase(uuid4(), h2.id, NOW)
 
-    refund_ids = [uuid4(), uuid4()]
-    refunds = performance_zeus.cancel(refund_ids, NOW + timedelta(days=5))
+    refunds = performance_zeus.cancel(UUID4_GENERATOR, NOW + timedelta(days=5))
     assert performance_zeus.is_cancelled
     assert len(performance_zeus.active_holds(NOW)) == 0
     assert len(performance_zeus.active_purchases()) == 0
@@ -390,8 +379,7 @@ def test_performance_cancel_refunds_upgrades_to_full(
     )
     assert r.refunded_value == 0
 
-    refund_ids = [uuid4(), uuid4()]
-    refunds = performance_zeus.cancel(refund_ids, NOW + timedelta(days=5))
+    refunds = performance_zeus.cancel(UUID4_GENERATOR, NOW + timedelta(days=5))
     assert performance_zeus.is_cancelled
     assert len(refunds) == 2
 
@@ -422,8 +410,7 @@ def test_performance_cancel_refunds_upgrades_to_full_2(
     )
     assert r.refunded_value == Decimal("25.0")
 
-    refund_ids = [uuid4(), uuid4()]
-    refunds = performance_zeus.cancel(refund_ids, NOW + timedelta(days=5))
+    refunds = performance_zeus.cancel(UUID4_GENERATOR, NOW + timedelta(days=5))
     assert performance_zeus.is_cancelled
     assert len(refunds) == 2
 
@@ -451,5 +438,5 @@ def test_performance_cancel_works_with_only_partial_refunds(
 
     performance_zeus.cancel_purchase(uuid4(), p1.id, NOW + timedelta(days=3, hours=20))
     performance_zeus.cancel_purchase(uuid4(), p2.id, NOW + timedelta(days=3, hours=20))
-    performance_zeus.cancel([uuid4(), uuid4()], NOW + timedelta(days=5))
+    performance_zeus.cancel(UUID4_GENERATOR, NOW + timedelta(days=5))
     assert performance_zeus.is_cancelled

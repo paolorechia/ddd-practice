@@ -27,6 +27,14 @@ from ddd_practice.ports.performance_repository import (
 REFUND_ID = uuid4()
 
 
+def uuid4_generator():
+    while True:
+        yield uuid4()
+
+
+UUID4_GENERATOR = uuid4_generator()
+
+
 @pytest.fixture(params=[InMemoryPerformanceRepository])
 def repository(request) -> PerformanceRepository:
     return request.param()
@@ -111,7 +119,7 @@ def test_update_performance(repository, seats, holds, purchases, refunds):
     saved_performance = repository.get_performance(id1)
 
     p = deepcopy(saved_performance)
-    p.cancel([uuid4(), uuid4()], now)
+    p.cancel(UUID4_GENERATOR, now)
 
     repository.save_performance(p)
     updated_performance = repository.get_performance(id1)
@@ -131,7 +139,7 @@ def test_unsaved_changes(repository, seats, holds, purchases, refunds):
     )
     saved_performance = repository.get_performance(id1)
     p = deepcopy(saved_performance)
-    p.cancel([uuid4(), uuid4()], now)
+    p.cancel(UUID4_GENERATOR, now)
 
     original_performance = repository.get_performance(id1)
 

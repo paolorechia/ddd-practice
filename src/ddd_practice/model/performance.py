@@ -1,3 +1,4 @@
+from collections.abc import Generator
 from copy import copy, replace
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -14,7 +15,6 @@ from ddd_practice.model.errors import (
     HoldIsNotActive,
     InvalidHoldId,
     InvalidPurchaseId,
-    InvalidRefundIdList,
     InvalidSeatId,
     PerformanceHasAlreadyStarted,
     PerformanceIsCancelled,
@@ -317,26 +317,18 @@ class Performance:
         )
         return refund
 
-    def cancel(self, refund_ids: list[UUID], now: datetime) -> list[Refund]:
+    def cancel(self, refund_ids: Generator[UUID], now: datetime) -> list[Refund]:
         if self.is_cancelled:
             raise PerformanceIsCancelled
 
         refunds = []
-        dedup_refund_ids = list(set(refund_ids))
         active_purchases = self.active_purchases().values()
         partial_refunds = [
             r for r in self._refunds.values() if r.refunded_value != self.price_per_seat
         ]
 
-        if len(dedup_refund_ids) != len(active_purchases) + len(partial_refunds):
-            raise InvalidRefundIdList
-
-        for rid in dedup_refund_ids:
-            if rid in self._refunds:
-                raise InvalidRefundIdList
-
         for p in active_purchases:
-            refund_id = dedup_refund_ids.pop()
+            refund_id = next(refund_ids)
             refunds.append(
                 Refund(
                     id=refund_id,
@@ -348,7 +340,7 @@ class Performance:
             self._purchases[p.id] = replace(p, refund_id=refund_id)
 
         for pr in partial_refunds:
-            refund_id = dedup_refund_ids.pop()
+            refund_id = next(refund_ids)
             refunds.append(
                 Refund(
                     id=refund_id,
