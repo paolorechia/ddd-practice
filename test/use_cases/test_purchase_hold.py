@@ -13,7 +13,7 @@ from ddd_practice.adapters.in_memory_performance_repository import (
 )
 from ddd_practice.model.errors import DuplicatePurchase, HoldIsNotActive, InvalidHoldId
 from ddd_practice.model.performance import Customer, Performance
-from ddd_practice.ports.payment_provider import PaymentStatus, PaymentTransaction
+from ddd_practice.ports.payment_provider import PaymentTransaction, TransactionStatus
 from ddd_practice.ports.performance_repository import (
     PerformanceNotFound,
     WriteError,
@@ -95,7 +95,7 @@ def test_purchase_hold(
     # Assert purchase generates successful payment transaction
     assert payment_provider.transactions[hold.id] == PaymentTransaction(
         hold_id=hold.id,
-        status=PaymentStatus.SUCCESS,
+        status=TransactionStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
     assert purchase.hold_id == hold.id
@@ -191,7 +191,7 @@ def test_purchase_hold_handles_payment_provider_failure_gracefully(
     transaction = next(iter(payment_provider.get_transactions().values()))
     assert transaction == PaymentTransaction(
         hold_id=hold.id,
-        status=PaymentStatus.SUCCESS,
+        status=TransactionStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
 
@@ -320,7 +320,7 @@ def test_purchase_hold_handles_write_error_gracefully(
     # Assert purchase generates successful payment transaction
     assert payment_provider.transactions[hold.id] == PaymentTransaction(
         hold_id=hold.id,
-        status=PaymentStatus.SUCCESS,
+        status=TransactionStatus.SUCCESS,
         amount=performance_beta.price_per_seat,
     )
     assert second_p is not None

@@ -4,7 +4,7 @@ from ddd_practice.model.performance import HoldId, PerformanceId, Purchase
 from ddd_practice.ports.clock import ClockProvider
 from ddd_practice.ports.payment_provider import (
     PaymentProvider,
-    PaymentStatus,
+    TransactionStatus,
 )
 from ddd_practice.ports.performance_repository import PerformanceRepository
 from ddd_practice.use_cases.errors import PaymentDeclined
@@ -33,11 +33,11 @@ def purchase_hold(
 
     transaction = payment_provider.get_transaction_for_hold(hold_id=hold_id)
 
-    if transaction is None or transaction.status == PaymentStatus.FAILURE:
+    if transaction is None or transaction.status == TransactionStatus.FAILURE:
         transaction = payment_provider.purchase_for_hold(hold_id, p.price_per_seat)
 
     # Only save purchase once it's confirmed to be successful
-    if transaction.status == PaymentStatus.FAILURE:
+    if transaction.status == TransactionStatus.FAILURE:
         raise PaymentDeclined
 
     performance_repository.save_performance(p)

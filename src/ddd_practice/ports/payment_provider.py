@@ -3,14 +3,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
 
-from ddd_practice.model.performance import HoldId
+from ddd_practice.model.performance import HoldId, PurchaseId
 
 
 class PaymentError(Exception):
     pass
 
 
-class PaymentStatus(Enum):
+class TransactionStatus(Enum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
 
@@ -18,7 +18,14 @@ class PaymentStatus(Enum):
 @dataclass
 class PaymentTransaction:
     hold_id: HoldId
-    status: PaymentStatus
+    status: TransactionStatus
+    amount: Decimal
+
+
+@dataclass
+class RefundTransaction:
+    purchase_id: PurchaseId
+    status: TransactionStatus
     amount: Decimal
 
 
@@ -29,4 +36,16 @@ class PaymentProvider(ABC):
 
     @abstractmethod
     def get_transaction_for_hold(self, hold_id: HoldId) -> PaymentTransaction | None:
+        raise NotImplementedError
+
+    @abstractmethod
+    def refund_for_purchase(
+        self, purchase_id: PurchaseId, amount: Decimal
+    ) -> RefundTransaction:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_refunds_for_purchase(
+        self, purchase_id: PurchaseId
+    ) -> list[RefundTransaction] | None:
         raise NotImplementedError
