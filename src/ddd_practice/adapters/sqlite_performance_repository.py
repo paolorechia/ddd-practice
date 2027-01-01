@@ -90,7 +90,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
                 hold.seat_id,
                 hold.customer_id.hex,
                 hold.expiry_time,
-                hold.purchase_id,
+                hold.purchase_id.hex if hold.purchase_id else None,
                 performance.id.hex,
             )
             for hold in performance.holds.values()
@@ -126,7 +126,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
         ]
         connection.execute(
             """
-            DELETE FROM refund
+            DELETE FROM purchase
             WHERE performance_id = ?
             """,
             [performance.id.hex],
@@ -169,13 +169,12 @@ class SQLitePerformanceRepository(PerformanceRepository):
         if self.fail_on_save:
             raise WriteError
 
-        self._insert_performance(performance, self.connection)
-        self._insert_seats(performance, self.connection)
-        self._insert_holds(performance, self.connection)
-        self._insert_purchases(performance, self.connection)
-        self._insert_refunds(performance, self.connection)
-
-        self.connection.commit()
+        with self.connection:
+            self._insert_performance(performance, self.connection)
+            self._insert_seats(performance, self.connection)
+            self._insert_holds(performance, self.connection)
+            self._insert_purchases(performance, self.connection)
+            self._insert_refunds(performance, self.connection)
 
     def _get_performance(
         self, performance_id: PerformanceId, connection: sqlite3.Connection
@@ -212,7 +211,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
             ([performance_id.hex]),
         )
         seat_records = seat_result.fetchall()
-        return {cast(SeatId, seat_records[0]): Seat(seat_records[0])}
+        return {cast(SeatId, sr[0]): Seat(sr[0]) for sr in seat_records}
 
     def _get_holds(
         self, performance_id: PerformanceId, connection: sqlite3.Connection
@@ -232,7 +231,7 @@ class SQLitePerformanceRepository(PerformanceRepository):
                 seat_id=r[1],
                 customer_id=UUID(r[2], version=4),
                 expiry_time=datetime.fromisoformat(r[3]),
-                purchase_id=r[4],
+                purchase_id=UUID(r[4], version=4) if r[4] else None,
             )
             for r in hold_records
         }
@@ -283,11 +282,14 @@ class SQLitePerformanceRepository(PerformanceRepository):
         }
 
     def get_performance(self, performance_id: PerformanceId) -> Performance:
-        performance = self._get_performance(performance_id, self.connection)
-        performance._seats = self._get_seats(performance_id, self.connection)
-        performance._holds = self._get_holds(performance_id, self.connection)
-        performance._purchases = self._get_purchases(performance_id, self.connection)
-        performance._refunds = self._get_refunds(performance_id, self.connection)
+        with self.connection:
+            performance = self._get_performance(performance_id, self.connection)
+            performance._seats = self._get_seats(performance_id, self.connection)
+            performance._holds = self._get_holds(performance_id, self.connection)
+            performance._purchases = self._get_purchases(
+                performance_id, self.connection
+            )
+            performance._refunds = self._get_refunds(performance_id, self.connection)
 
         return performance
 

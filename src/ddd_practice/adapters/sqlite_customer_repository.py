@@ -18,9 +18,10 @@ class SQLiteCustomerRepository(CustomerRepository):
             cursor.execute(
                 """
                     UPDATE customer
-                    SET name = ?      
+                    SET name = ?
+                    WHERE id = ?
                 """,
-                (customer.name),
+                (customer.name, customer.id.hex),
             )
         except CustomerNotFound:
             cursor.execute(
