@@ -1,3 +1,6 @@
+import os
+import tempfile
+from collections.abc import Generator
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -7,6 +10,9 @@ import pytest
 
 from ddd_practice.adapters.in_memory_performance_repository import (
     InMemoryPerformanceRepository,
+)
+from ddd_practice.adapters.sqlite_performance_repository import (
+    SQLitePerformanceRepository,
 )
 from ddd_practice.model.performance import (
     Hold,
@@ -35,9 +41,16 @@ def uuid4_generator():
 UUID4_GENERATOR = uuid4_generator()
 
 
-@pytest.fixture(params=[InMemoryPerformanceRepository])
-def repository(request) -> PerformanceRepository:
-    return request.param()
+@pytest.fixture(params=[InMemoryPerformanceRepository, SQLitePerformanceRepository])
+def repository(request) -> Generator[PerformanceRepository]:
+    if request.param is SQLitePerformanceRepository:
+        fp, path = tempfile.mkstemp()
+        yield request.param(path)
+        os.close(fp)
+        os.remove(path)
+
+    else:
+        yield request.param()
 
 
 @pytest.fixture()
