@@ -129,12 +129,121 @@ class SQLitePerformanceRepository(PerformanceRepository):
             rows,
         )
 
+    def _update_performance(self, performance: Performance, connection):
+        connection.execute(
+            """
+            UPDATE PERFORMANCE
+            SET datetime_start = ?,
+                price_per_seat =?, 
+                is_cancelled = ?
+            WHERE id = ?
+            """,
+            (
+                performance.datetime_start,
+                float(performance.price_per_seat),
+                performance.is_cancelled,
+                performance.id.hex,
+            ),
+        )
+
+    def _update_seats(self, performance: Performance, connection: sqlite3.Connection):
+        n = performance.number_of_seats
+        rows = [(i, performance.id.hex) for i in range(n)]
+        connection.execute(
+            """
+            DELETE FROM SEAT
+            WHERE performance_id = ?
+            """,
+            [performance.id.hex],
+        )
+        connection.executemany(
+            """
+            INSERT into SEAT
+            VALUES (?, ?)
+            """,
+            rows,
+        )
+
+    def _update_holds(self, performance: Performance, connection: sqlite3.Connection):
+        rows = [
+            (
+                hold.seat_id,
+                hold.customer_id.hex,
+                hold.expiry_time,
+                hold.purchase_id,
+                hold.id.hex,
+            )
+            for hold in performance.holds.values()
+        ]
+        connection.executemany(
+            """
+            UPDATE hold
+            SET seat_id=?,
+                customer_id=?,
+                expiry_time=?,
+                purchase_id=?
+            WHERE id = ?
+            """,
+            rows,
+        )
+
+    def _update_purchases(
+        self, performance: Performance, connection: sqlite3.Connection
+    ):
+        rows = [
+            (
+                purchase.hold_id.hex,
+                purchase.customer_id.hex,
+                purchase.seat_id,
+                purchase.refund_id.hex if purchase.refund_id else None,
+                purchase.id.hex,
+            )
+            for purchase in performance.purchases.values()
+        ]
+        connection.executemany(
+            """
+            UPDATE purchase
+            SET hold_id = ?,
+                customer_id = ?,
+                seat_id = ?,
+                refund_id = ?
+            WHERE id = ?
+            """,
+            rows,
+        )
+
+    def _update_refunds(self, performance: Performance, connection: sqlite3.Connection):
+        rows = [
+            (
+                refund.purchase_id.hex,
+                float(refund.refunded_value),
+                refund.partial_refund_id.hex if refund.partial_refund_id else None,
+                refund.id.hex,
+            )
+            for refund in performance.refunds.values()
+        ]
+        connection.executemany(
+            """
+            UPDATE refund
+            SET purchase_id = ?,
+                refunded_value = ?,
+                partial_refund_id = ?
+            WHERE id = ?
+            """,
+            rows,
+        )
+
     def save_performance(self, performance: Performance):
         if self.fail_on_save:
             raise WriteError
 
         try:
             self.get_performance(performance_id=performance.id)
+            self._update_performance(performance, self.connection)
+            self._update_seats(performance, self.connection)
+            self._update_holds(performance, self.connection)
+            self._update_purchases(performance, self.connection)
+            self._update_refunds(performance, self.connection)
         except PerformanceNotFound:
             self._insert_performance(performance, self.connection)
             self._insert_seats(performance, self.connection)
