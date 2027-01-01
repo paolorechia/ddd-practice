@@ -122,12 +122,6 @@ class Performance:
             raise InvalidHoldId
         return h
 
-    def get_purchase(self, purchase_id: PurchaseId) -> Purchase:
-        p = self.purchases.get(purchase_id)
-        if p is None:
-            raise InvalidHoldId
-        return p
-
     @classmethod
     def create(
         cls,
