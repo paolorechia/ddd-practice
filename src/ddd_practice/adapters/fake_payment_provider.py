@@ -55,6 +55,9 @@ class FakePaymentProvider(PaymentProvider):
             status=TransactionStatus.SUCCESS,
             amount=amount,
         )
+        if self.should_fail:
+            tx.status = TransactionStatus.FAILURE
+
         self.refund_transactions[purchase_id].append(tx)
         return tx
 
