@@ -1,69 +1,15 @@
-from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from datetime import timedelta
 
 import pytest
 
-from ddd_practice.adapters.fake_payment_provider import FakePaymentProvider
 from ddd_practice.adapters.fixed_clock import FixedClock
-from ddd_practice.adapters.in_memory_customer_repository import (
-    InMemoryCustomerRepository,
-)
-from ddd_practice.adapters.in_memory_performance_repository import (
-    InMemoryPerformanceRepository,
-)
-from ddd_practice.adapters.uuid4_generator import UUID4Generator
 from ddd_practice.model.errors import PerformanceIsCancelled
-from ddd_practice.model.performance import Performance
 from ddd_practice.ports.performance_repository import PerformanceNotFound
 from ddd_practice.use_cases.cancel_performance import cancel_performance
 from ddd_practice.use_cases.cancel_purchase import cancel_purchase
 from ddd_practice.use_cases.create_customer import create_customer
-from ddd_practice.use_cases.create_performance import create_performance
 from ddd_practice.use_cases.hold_seat import hold_seat
 from ddd_practice.use_cases.purchase_hold import purchase_hold
-
-NOW = datetime(year=2026, month=1, day=10, hour=10, minute=10, tzinfo=UTC)
-
-
-@pytest.fixture
-def fixed_clock() -> FixedClock:
-    clock_current_time = NOW
-    fixed_clock = FixedClock(clock_current_time)
-    return fixed_clock
-
-
-@pytest.fixture
-def payment_provider() -> FakePaymentProvider:
-    return FakePaymentProvider()
-
-
-@pytest.fixture
-def performance_repository() -> InMemoryPerformanceRepository:
-    return InMemoryPerformanceRepository()
-
-
-@pytest.fixture
-def customer_repository() -> InMemoryCustomerRepository:
-    return InMemoryCustomerRepository()
-
-
-@pytest.fixture
-def performance_beta(fixed_clock, performance_repository) -> Performance:
-    performance_time = datetime(
-        year=2026, month=3, day=16, hour=19, minute=30, tzinfo=UTC
-    )
-    return create_performance(
-        clock=fixed_clock,
-        performance_repository=performance_repository,
-        performance_start_time=performance_time,
-        number_of_seats=150,
-        price_per_seat=Decimal("30.0"),
-    )
-
-
-@pytest.fixture
-def uuid_generator() -> UUID4Generator:
-    return UUID4Generator()
 
 
 def test_cancel_performance(
@@ -101,6 +47,7 @@ def test_cancel_performance_invalid_id(
 
 
 def test_cancel_performance_blocks_new_holds(
+    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -115,7 +62,9 @@ def test_cancel_performance_blocks_new_holds(
         uuid_generator=uuid_generator,
         payment_provider=payment_provider,
     )
-    customer_alice = create_customer(customer_repository, "Alice")
+    customer_alice = create_customer(
+        fixed_clock, customer_repository, event_bus, "Alice"
+    )
 
     with pytest.raises(PerformanceIsCancelled):
         hold_seat(
@@ -129,6 +78,7 @@ def test_cancel_performance_blocks_new_holds(
 
 
 def test_cancel_performance_blocks_purchases(
+    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -136,7 +86,9 @@ def test_cancel_performance_blocks_purchases(
     uuid_generator,
     payment_provider,
 ):
-    customer_alice = create_customer(customer_repository, "Alice")
+    customer_alice = create_customer(
+        fixed_clock, customer_repository, event_bus, "Alice"
+    )
 
     ha = hold_seat(
         fixed_clock,
@@ -166,6 +118,7 @@ def test_cancel_performance_blocks_purchases(
 
 
 def test_cancel_performance_blocks_refunds(
+    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -173,7 +126,9 @@ def test_cancel_performance_blocks_refunds(
     uuid_generator,
     payment_provider,
 ):
-    customer_alice = create_customer(customer_repository, "Alice")
+    customer_alice = create_customer(
+        fixed_clock, customer_repository, event_bus, "Alice"
+    )
 
     ha = hold_seat(
         fixed_clock,
@@ -211,6 +166,7 @@ def test_cancel_performance_blocks_refunds(
 
 @pytest.mark.parametrize("timedelta_days", [10, 30, 90, 120])
 def test_cancel_performance_refunds_purchases_in_full(
+    event_bus,
     fixed_clock,
     customer_repository,
     performance_repository,
@@ -219,7 +175,9 @@ def test_cancel_performance_refunds_purchases_in_full(
     uuid_generator,
     timedelta_days,
 ):
-    customer_alice = create_customer(customer_repository, "Alice")
+    customer_alice = create_customer(
+        fixed_clock, customer_repository, event_bus, "Alice"
+    )
     hold_alice = hold_seat(
         clock=fixed_clock,
         performance_repository=performance_repository,

@@ -1,63 +1,14 @@
-from datetime import UTC, datetime
-from decimal import Decimal
-
 import pytest
 
-from ddd_practice.adapters.fake_payment_provider import FakePaymentProvider
-from ddd_practice.adapters.fixed_clock import FixedClock
-from ddd_practice.adapters.in_memory_customer_repository import (
-    InMemoryCustomerRepository,
-)
 from ddd_practice.adapters.in_memory_performance_repository import (
-    InMemoryPerformanceRepository,
     PerformanceNotFound,
 )
 from ddd_practice.model.errors import DuplicateRefund, InvalidPurchaseId
-from ddd_practice.model.performance import Customer, Hold, Performance, Purchase
+from ddd_practice.model.performance import Hold, Purchase
 from ddd_practice.ports.performance_repository import WriteError
 from ddd_practice.use_cases.cancel_purchase import cancel_purchase
-from ddd_practice.use_cases.create_customer import create_customer
-from ddd_practice.use_cases.create_performance import create_performance
 from ddd_practice.use_cases.hold_seat import hold_seat
 from ddd_practice.use_cases.purchase_hold import purchase_hold
-
-NOW = datetime(year=2026, month=1, day=10, hour=10, minute=10, tzinfo=UTC)
-
-
-@pytest.fixture
-def fixed_clock() -> FixedClock:
-    clock_current_time = NOW
-    fixed_clock = FixedClock(clock_current_time)
-    return fixed_clock
-
-
-@pytest.fixture
-def payment_provider() -> FakePaymentProvider:
-    return FakePaymentProvider()
-
-
-@pytest.fixture
-def performance_repository() -> InMemoryPerformanceRepository:
-    return InMemoryPerformanceRepository()
-
-
-@pytest.fixture
-def customer_repository() -> InMemoryCustomerRepository:
-    return InMemoryCustomerRepository()
-
-
-@pytest.fixture
-def performance_beta(fixed_clock, performance_repository) -> Performance:
-    performance_time = datetime(
-        year=2026, month=3, day=16, hour=19, minute=30, tzinfo=UTC
-    )
-    return create_performance(
-        clock=fixed_clock,
-        performance_repository=performance_repository,
-        performance_start_time=performance_time,
-        number_of_seats=150,
-        price_per_seat=Decimal("30.0"),
-    )
 
 
 @pytest.fixture
@@ -89,11 +40,6 @@ def purchase(
         performance_id=performance_beta.id,
         hold_id=hold.id,
     )
-
-
-@pytest.fixture
-def customer_alice(customer_repository) -> Customer:
-    return create_customer(customer_repository, "Alice")
 
 
 def test_cancel_purchase(
