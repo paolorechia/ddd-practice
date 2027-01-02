@@ -63,8 +63,8 @@ def performance_beta(fixed_clock, performance_repository) -> Performance:
 
 
 @pytest.fixture
-def customer_alice(fixed_clock, customer_repository, event_bus) -> Customer:
-    return create_customer(fixed_clock, customer_repository, event_bus, "Alice")
+def customer_alice(customer_repository) -> Customer:
+    return create_customer(customer_repository, "Alice")
 
 
 @pytest.fixture

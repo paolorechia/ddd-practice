@@ -47,7 +47,6 @@ def test_cancel_performance_invalid_id(
 
 
 def test_cancel_performance_blocks_new_holds(
-    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -62,9 +61,7 @@ def test_cancel_performance_blocks_new_holds(
         uuid_generator=uuid_generator,
         payment_provider=payment_provider,
     )
-    customer_alice = create_customer(
-        fixed_clock, customer_repository, event_bus, "Alice"
-    )
+    customer_alice = create_customer(customer_repository, "Alice")
 
     with pytest.raises(PerformanceIsCancelled):
         hold_seat(
@@ -78,7 +75,6 @@ def test_cancel_performance_blocks_new_holds(
 
 
 def test_cancel_performance_blocks_purchases(
-    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -86,9 +82,7 @@ def test_cancel_performance_blocks_purchases(
     uuid_generator,
     payment_provider,
 ):
-    customer_alice = create_customer(
-        fixed_clock, customer_repository, event_bus, "Alice"
-    )
+    customer_alice = create_customer(customer_repository, "Alice")
 
     ha = hold_seat(
         fixed_clock,
@@ -118,7 +112,6 @@ def test_cancel_performance_blocks_purchases(
 
 
 def test_cancel_performance_blocks_refunds(
-    event_bus,
     fixed_clock,
     performance_repository,
     customer_repository,
@@ -126,9 +119,7 @@ def test_cancel_performance_blocks_refunds(
     uuid_generator,
     payment_provider,
 ):
-    customer_alice = create_customer(
-        fixed_clock, customer_repository, event_bus, "Alice"
-    )
+    customer_alice = create_customer(customer_repository, "Alice")
 
     ha = hold_seat(
         fixed_clock,
@@ -166,7 +157,6 @@ def test_cancel_performance_blocks_refunds(
 
 @pytest.mark.parametrize("timedelta_days", [10, 30, 90, 120])
 def test_cancel_performance_refunds_purchases_in_full(
-    event_bus,
     fixed_clock,
     customer_repository,
     performance_repository,
@@ -175,9 +165,7 @@ def test_cancel_performance_refunds_purchases_in_full(
     uuid_generator,
     timedelta_days,
 ):
-    customer_alice = create_customer(
-        fixed_clock, customer_repository, event_bus, "Alice"
-    )
+    customer_alice = create_customer(customer_repository, "Alice")
     hold_alice = hold_seat(
         clock=fixed_clock,
         performance_repository=performance_repository,

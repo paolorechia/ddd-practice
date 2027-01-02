@@ -5,6 +5,8 @@ from ddd_practice.model.events import DomainEvent
 from ddd_practice.ports.event_bus_provider import EventBusProvider
 
 
+# TODO: this was incorrectly built on top of domain events
+# Kept here to use in the future for outbound events
 class InMemoryEventBus(EventBusProvider):
     def __init__(self):
         self._events: list[DomainEvent] = []
